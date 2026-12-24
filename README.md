@@ -2,7 +2,9 @@
 
 ![Infernal Rhythms](docs/banner.png)
 
-A turntable exorcism game for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod) firmware. The touch wheel is the record. Spin it to drag the demon out, then find the right symbol and banish it.
+**You're a world-famous DJ with a second job.** People come to you from all over with their haunted records and ask you to expel the demons trapped inside. Put the record on, scratch the demon out of the groove and send it back where it came from.
+
+Infernal Rhythms is a turntable exorcism game for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod) firmware. The touch wheel is your record.
 
 | | | |
 |---|---|---|
@@ -19,12 +21,16 @@ Screenshots come from the game's own drawing code, run on a PC.
 
 ## How to play
 
-- **Spin the record** either way to pull the demon out. Go too fast and the record cracks.
-- **Demon turns pink and growls:** press Centre to draw a symbol and hurt it.
-- **Record turns red:** stop turning, or you take damage.
-- **BANISH IT!** Turn the wheel to find the symbol that exactly matches the white one, then press Centre before time runs out.
+1. **Pick your city** and let the music play for a few seconds. Something is wrong with this record.
+2. **Spin the record!** Turn the wheel either way to pull the demon out. Go too fast and the record cracks, and you lose.
+3. **When the demon turns pink and growls, press Centre.** Your finger draws an occult symbol in the air and hurts it. Miss your chance and it hurts you.
+4. **When the record turns red, stop turning.** Keep going and you take damage.
+5. **BANISH IT!** Once the demon is all the way out, turn the wheel to find the red symbol that exactly matches the white one, then press Centre before time runs out. A wrong pick costs you extra health.
+6. **Take the next haunted record.** Each one is a little harder than the last.
 
-Every level gets a little harder. There are four cities and four demons.
+There are four cities to play in and four demons to face: Disco Inferna, Yodelzebub, Jazzmodeus and Beelzebass.
+
+### Controls
 
 | Control | What it does |
 |---|---|
