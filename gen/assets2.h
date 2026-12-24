@@ -1,0 +1,12 @@
+enum { GLYPH_N=152, SETS=3, SET_N=6 };
+enum { banner_X=0,banner_P=30,banner_W=375,banner_N=105 };
+enum { FX2_SCREAM=0,FX2_SCREAM_N=110250 };
+enum { FX2_TICK=110250,FX2_TICK_N=1543 };
+enum { FX2_TOCK=111793,FX2_TOCK_N=3969 };
+enum { FX2_BANISH=115762,FX2_BANISH_N=48510 };
+extern const unsigned char a_glyph[];
+extern const unsigned char a_path[];
+extern const unsigned char a_banner[];
+extern const unsigned char a_noise[];
+extern const unsigned char a_puff[];
+extern const unsigned char a_fx2[];

@@ -1,0 +1,60 @@
+# Infernal Rhythms
+
+![Infernal Rhythms](docs/banner.png)
+
+A turntable exorcism game for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod) firmware. The touch wheel is the record. Spin it to drag the demon out, then find the right symbol and banish it.
+
+| | | |
+|---|---|---|
+| ![Start screen](docs/screenshots/title.png) | ![City picker](docs/screenshots/city.png) | ![City Hall](docs/screenshots/whale.png) |
+| ![Riverfront](docs/screenshots/riverfront.png) | ![Stop turning](docs/screenshots/stop.png) | ![Drawing a symbol](docs/screenshots/symbol.png) |
+
+Screenshots come from the game's own drawing code, run on a PC.
+
+## Install
+
+1. Download `q2-infernal.zip` from [Releases](../../releases).
+2. Unzip it and copy the hidden `.infernal` folder to the root of your microSD card.
+3. Open it from your games list on the Q2.
+
+## How to play
+
+- **Spin the record** either way to pull the demon out. Go too fast and the record cracks.
+- **Demon turns pink and growls:** press Centre to draw a symbol and hurt it.
+- **Record turns red:** stop turning, or you take damage.
+- **BANISH IT!** Turn the wheel to find the symbol that exactly matches the white one, then press Centre before time runs out.
+
+Every level gets a little harder. There are four cities and four demons.
+
+| Control | What it does |
+|---|---|
+| Wheel | Spin the record, move through menus |
+| Centre | Draw a symbol, choose |
+| Previous / Next | Change the sound option or the city |
+| Return | Pause, or hold to quit |
+
+On the start screen you can pick sound on, effects only or no sound. Difficulty and sound delay are in the pause menu. If scratching feels late, try a shorter delay.
+
+## Music
+
+Each city has its own song. It keeps playing whatever you do, and turning the wheel scratches over top of it. The songs are in `songs/`, and their loop points are in `gen/songs.h`.
+
+## Status
+
+Tested in an emulator and by a bot. Not confirmed on a real Q2 yet.
+
+## Build
+
+You need clang, lld, zip, the mipsel cross headers (`libc6-dev-mipsel-cross`, `linux-libc-dev-mipsel-cross`, `libasound2-dev`) and a folder with the Q2's own libraries in `lib/`:
+
+```sh
+SYSROOT=/path/to/sysroot sh build.sh
+```
+
+The result is `dist/q2-infernal.zip`. The artwork is already generated in `gen/`. To redraw it, run `genA.py`, `genB.py`, `genC.py` and `genD.py` in that order from inside `art/` (Python with NumPy, SciPy and Pillow).
+
+`test/sim.c` is a bot that plays the game on a PC.
+
+## Licence
+
+The code is GPL-3.0, see [LICENSE.txt](LICENSE.txt). The songs are included with permission and aren't covered by that licence. [minimp3](https://github.com/lieff/minimp3) is CC0. The Shrikhand and Barlow Condensed fonts are under the SIL Open Font License, see [licenses](licenses).
