@@ -13,7 +13,7 @@ Screenshots come from the game's own drawing code, run on a PC.
 
 ## Install
 
-1. Download `q2-infernal.zip` from [Releases](../../releases).
+1. Download [q2-infernal.zip](https://github.com/causeburn/q2-infernal/raw/main/download/q2-infernal.zip) (16 MB).
 2. Unzip it and copy the hidden `.infernal` folder to the root of your microSD card.
 3. Open it from your games list on the Q2.
 
