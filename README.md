@@ -23,17 +23,17 @@ Screenshots come from the game's own drawing code, run on a PC.
 ## How to play
 
 1. **Pick your city** and let the music play for a few seconds. Something is wrong with this record.
-2. **Spin the record!** Turn the wheel either way to pull the demon out. Stop and it sinks back in fast. Go too fast and the record cracks, and you lose.
-3. **When the demon turns pink and growls, press Centre.** Your finger draws an occult symbol in the air and hurts it, and for a few seconds the demon sinks much slower. The bar on the left turns icy blue while that lasts. Miss your chance and it hurts you.
-4. **When its fingers wiggle, block the claw.** Press Previous for the claw on the left of the screen, Next for the one on the right. Block it and the demon swears at you. Miss, or pick the wrong side, and you lose a heart. The higher it climbs, the more it attacks.
-5. **When the record turns red, stop turning.** Keep going and you take damage. Once the demon is below half health it gets desperate and does this a lot more.
-6. **Drag it out!** A demon can only be banished when it's all the way out of the record. If it runs out of health while it's still inside, you have to pull it the rest of the way while it fights harder than ever. Let it sink right back in and it gets some health back.
+2. **Spin the record!** Turn the wheel either way to pull the demon out. The bar on the left shows how far you've got, with the demon's face on top. Stop and it sinks back in fast. Go too fast and the record cracks, and you lose.
+3. **When the demon turns pink and growls, press Centre.** Your finger draws an occult symbol in the air and the demon jumps up the bar. For a few seconds after that it sinks much slower, and the bar turns icy blue. Miss your chance and it drops back and hurts you.
+4. **When its fingers wiggle, block the claw.** Press Previous for the claw on the left of the screen, Next for the one on the right. Block it and the demon swears at you and comes up a bit more. Miss, or pick the wrong side, and you lose a heart and some progress. The higher it climbs, the more it attacks.
+5. **When the record turns red, stop turning.** Keep going and you take damage. Once the demon is more than halfway out it gets desperate and does this a lot more.
+6. **Hang on in the pink zone.** The city gets darker as the demon comes out, and in the last stretch the bar turns pink and the claws come fastest.
 7. **BANISH IT!** The city goes black. Turn the wheel to find the red symbol that exactly matches the white one, then press Centre before time runs out. A wrong pick costs you two hearts.
 8. **Take the next haunted record.** Each one is a little harder than the last.
 
 **Hearts:** you have five, and they carry over from record to record. Each demon you banish gives one back.
 
-**Combos:** the CRACK meter shows how fast you're spinning. Green is safe. Ride near the top of the green and the demon comes up faster, and staying there builds a combo. Getting hit ends it.
+**Combos:** the CRACK meter shows how fast you're spinning. Green is safe. Ride near the top of the green and the demon comes up faster, and staying there builds a combo. Getting hit ends it. A bigger combo also makes each symbol count for more.
 
 ### Between records
 

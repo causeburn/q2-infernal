@@ -16,7 +16,9 @@ static void codes(void){static Game g;game_init(&g,1);int a=g.sound;game_key(&g,
  g.you=1;g.state=ST_PLAY;g.snd2=0;g.claw=CLAW_UP;g.claw_s=0;game_key(&g,223,1);printf("; last heart: state %d sound %d",g.state,g.snd2);g.end_t=2;g.snd2=0;game_key(&g,218,1);printf(", again: state %d sound %d\n",g.state,g.snd2);
 
  g.state=ST_CRACK;g.end_t=0;g.snd2=0;for(int i=1;i<200;i++){game_tick(&g,1/60.f,0);if(g.snd2){printf("cracked: sound %d after %.2f s\n",g.snd2,i/60.);g.snd2=0;}}
- for(int l=0;l<3;l++)for(int z=0;z<2;z++){static Game q;game_init(&q,1);q.level=l;q.lvl=1;q.state=ST_PLAY;q.you=5;q.demon=z?0:10;q.last=z;q.out=1;q.expose=2;float t=0;if(z)q.out=.94f;for(;q.out>.5f&&t<99;t+=1/60.f){q.claw_t=q.attack_t=9;q.mode=M_PULL;game_tick(&q,1/60.f,0);}printf("%s sinks %.3f/s%s",z?"no health":"normal",(z?.44f:.5f)/t,z?"\n":", ");}
+ for(int l=0;l<3;l++)for(int z=0;z<2;z++){static Game q;game_init(&q,1);q.level=l;q.lvl=1;q.state=ST_PLAY;q.you=5;q.need=9;q.out=.8f;float t=0;for(;q.out>.4f&&t<99;t+=1/60.f){q.claw_t=q.attack_t=9;q.slow_t=(float)z;game_tick(&q,1/60.f,0);}printf("%s sinks %.3f/s%s",z?"after a hit":"normal",.4f/t,z?"\n":", ");}
+ {static Game q;const char*N[4]={"symbol","block","slash","missed pink"};for(int m=0;m<4;m++){game_init(&q,1);q.level=1;q.lvl=1;q.state=ST_PLAY;q.you=5;q.need=9;q.out=.5f;q.claw_t=q.attack_t=9;q.slow_t=0;if(m==0){q.mode=M_CAST;q.mode_t=0;}if(m==1||m==2){q.claw=CLAW_UP;q.claw_p=1;q.claw_s=0;game_key(&q,m==1?222:223,1);}if(m==3){q.mode=M_PINK;q.mode_t=0;}
+  float a=q.out;for(int i=0;i<40;i++){q.idle=0;q.ease_t=1;q.claw_t=q.attack_t=9;q.slow_t=1;float o=q.push;(void)o;game_tick(&q,1/60.f,0);}printf("%s %+.3f, ",N[m],q.out-a);}puts("");}
  audio_mode(0);audio_motor(0);audio_tempo(0);audio_scene(1);rms(1);audio_fx2(SND_DEATH);rms(1);printf("death sound:");for(int i=0;i<7;i++)printf(" %d",rms(1));audio_fx2(SND_DEATH);rms(1);audio_fx2(SND_STOP);rms(.03);printf(", cut off: %d\n",rms(1));}
 int main(int c,char**v){
  song_init(v[1]); codes(); audio_mode(0); audio_motor(1024);audio_tempo(1024);

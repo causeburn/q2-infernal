@@ -97,6 +97,54 @@ a_dem32:
 a_ext32:
 .incbin "gen/ext32.bin"
 .balign 16
+.globl a_face00
+a_face00:
+.incbin "gen/face00.bin"
+.balign 16
+.globl a_face01
+a_face01:
+.incbin "gen/face01.bin"
+.balign 16
+.globl a_face02
+a_face02:
+.incbin "gen/face02.bin"
+.balign 16
+.globl a_face10
+a_face10:
+.incbin "gen/face10.bin"
+.balign 16
+.globl a_face11
+a_face11:
+.incbin "gen/face11.bin"
+.balign 16
+.globl a_face12
+a_face12:
+.incbin "gen/face12.bin"
+.balign 16
+.globl a_face20
+a_face20:
+.incbin "gen/face20.bin"
+.balign 16
+.globl a_face21
+a_face21:
+.incbin "gen/face21.bin"
+.balign 16
+.globl a_face22
+a_face22:
+.incbin "gen/face22.bin"
+.balign 16
+.globl a_face30
+a_face30:
+.incbin "gen/face30.bin"
+.balign 16
+.globl a_face31
+a_face31:
+.incbin "gen/face31.bin"
+.balign 16
+.globl a_face32
+a_face32:
+.incbin "gen/face32.bin"
+.balign 16
 .globl a_arm000
 a_arm000:
 .incbin "gen/arm000.bin"
@@ -421,13 +469,13 @@ a_heart1:
 a_heart2:
 .incbin "gen/heart2.bin"
 .balign 16
-.globl a_pip0
-a_pip0:
-.incbin "gen/pip0.bin"
+.globl a_big0
+a_big0:
+.incbin "gen/big0.bin"
 .balign 16
-.globl a_pip1
-a_pip1:
-.incbin "gen/pip1.bin"
+.globl a_big1
+a_big1:
+.incbin "gen/big1.bin"
 .balign 16
 .globl a_tarm
 a_tarm:

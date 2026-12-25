@@ -2,7 +2,7 @@
 #ifndef GAME_H
 #define GAME_H
 #include <stdint.h>
-enum { SW=375, SH=320, KEY_RETURN=170, KEY_CENTRE=218, KEY_NEXT=223, KEY_PREV=222, HEARTS=5, DEMON=10, HYPE=23 };
+enum { SW=375, SH=320, KEY_RETURN=170, KEY_CENTRE=218, KEY_NEXT=223, KEY_PREV=222, HEARTS=5, HYPE=23 };
 typedef uint32_t u32;
 enum { ST_TITLE, ST_CITY, ST_INTRO, ST_PLAY, ST_BANISH, ST_MATCH, ST_FINISH, ST_WIN, ST_HURT, ST_CRACK, ST_SOLO, ST_DIG };   /* the last two: the games between records */
 enum { M_PULL, M_PINK, M_CAST, M_WARN, M_RED };   /* what the demon is up to */
@@ -14,16 +14,16 @@ enum { MOVES=7, ROUNDS=4 };
 typedef struct {
     int state, mode, paused, row, wheel_row;
     float t, clock, end_t, mode_t;
-    float out, expose;                /* how far out, where it is next exposed */
+    float out, push, charge, need;    /* how far out; a jump or a drop on its way; spinning since the last pink, and how much brings the next */
+    float from, jump_t;               /* the bar flashes from here, for this long */
     float slow_t, ease_t, rest_t;     /* a hit makes it sink slowly for this long; just after a red; no pink for this long */
     int claw, claw_s, chain, chained; /* the arm that is up to something, 0 left 1 right; how many more follow */
     float claw_t, claw_p;             /* until the next claw; what is left of this one */
     int swear[3], bub_s; float bub_t, burst_t;
-    int last; float msg_t;            /* no life left, but still in the record; it has got some back */
     float dark;                       /* the city, 1 is black */
     float tension, vel, idle;         /* vel: wheel units/s, + is anticlockwise */
     float attack_t, safe_t, fizzle;   /* until the next red attack, no more damage, a mistimed press */
-    int you, demon, sym;
+    int you, sym;
     float cast;                       /* seconds since the symbol was begun, < 0 for none */
     int set, order[6], target, pick, wheel_acc, late;   /* the matching round */
     float scroll, match_t, wrong_t, mist;
@@ -48,7 +48,7 @@ typedef struct {
     int delay, delay_ms;              /* sound delay choice, real buffer */
     int fps10, draw_ms10, sound_ok;
     int snd, snd2, motor, tempo, delay_changed;    /* outputs, taken by the platform; motor, tempo: 1/1024 of normal */
-    int hits, misses, burns, wrong, lates, blocks, swiped, lasts, backs, digs, solos, right_moves;   /* for the checks */
+    int hits, misses, burns, wrong, lates, blocks, swiped, digs, solos, right_moves;   /* for the checks */
 } Game;
 extern const int delay_ms[4];
 void game_init(Game *, u32 seed);

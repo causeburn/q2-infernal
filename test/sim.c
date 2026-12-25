@@ -57,6 +57,6 @@ int main(int c,char**v){
     if(g.state>=ST_WIN&&g.state<=ST_CRACK&&g.end_t>1.5f){if(!(g.state==ST_WIN&&--more>0))break;total+=g.t;g.t=0;game_key(&g,KEY_CENTRE,1);}
   }
   static const char*const R[]={"title","city","intro","timeout","banish","match","finish","WIN","DEAD","CRACK","solo","dig"};
-  printf("speed %3.0f react %.2f mode %d diff %d lvl %d: %-7s %3.0fs combo %d blocks %d/%d last %d back %d solos %d/%d digs %d/%d you %d demon %d misses %d burns %d wrong %d late %d",speed,react,mode,level,g.lvl,R[g.state],g.t+total,combo,g.blocks,g.blocks+g.swiped,g.lasts,g.backs,solos,g.solos,digs,g.digs,g.you,g.demon,g.misses,g.burns,g.wrong,g.lates);
+  printf("speed %3.0f react %.2f mode %d diff %d lvl %d: %-7s %3.0fs combo %d blocks %d/%d hits %d solos %d/%d digs %d/%d you %d out %.0f%% misses %d burns %d wrong %d late %d",speed,react,mode,level,g.lvl,R[g.state],g.t+total,combo,g.blocks,g.blocks+g.swiped,g.hits,solos,g.solos,digs,g.digs,g.you,g.out*100,g.misses,g.burns,g.wrong,g.lates);
   if(nd)printf(" draw %.2fms",dr/nd);
   puts("");if(a)fclose(a);if(out)song_quit();return 0;}

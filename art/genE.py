@@ -15,6 +15,16 @@ def arm_job(a):
     i,s=a; c=arms.record_calls(i); B=[];Hd=[]
     for k in range(arms.WIG+2): b,h=spr(f'arm{i}{s}{k}',*spr1(arms.arm(i,s,k,c))); B+=b; Hd+=h
     return B,Hd
+HEAD=[(137,6,228,122),(126,21,241,132),(127,2,227,108),(129,33,235,126)]; CHIN=[.05,.2,.1,.04]
+def face_job(a):                                      # a small one for the bar: the head alone, chin at (100, 100)
+    from PIL import Image, ImageDraw, ImageFilter, ImageChops
+    i,md=a; Z=4; h=36*Z; f=arms.body(i,md); m.BG=(0,0,0); p=Scr(); f(p); m.BG=(255,255,255); q=Scr(); f(q); m.BG=(5,3,9)
+    b=tuple(v*S for v in HEAD[i]); A=np.asarray(p.done().crop(b)).astype(float); al=255-np.clip((np.asarray(q.im.crop(b)).astype(float)-np.asarray(p.im.crop(b))).mean(2),0,255); al=np.maximum(al,A.max(2))
+    w=round(h*(b[2]-b[0])/(b[3]-b[1])); im=Image.fromarray(np.dstack([A,al]).astype('u1')).resize((w,h),Image.BOX)
+    e=Image.new('L',(w,h),0); d=ImageDraw.Draw(e); d.rectangle((0,0,w,int(h*.62)),fill=255); d.ellipse((w*CHIN[i],h*.2,w*(1-CHIN[i]),h),fill=255)
+    a=np.asarray(im).astype(np.float32)*(np.asarray(e)/255.)[...,None].astype(np.float32); o=np.zeros((H*Z,W*Z,4),np.float32); y,x=100*Z-h,100*Z-w//2; o[y:y+h,x:x+w]=a
+    k=np.asarray(Image.fromarray(((o[...,3]>110)*255).astype('u1')).filter(ImageFilter.MaxFilter(2*Z+3))).astype(np.float32); k=k*(1-o[...,3]/255)
+    o[...,:3]+=k[...,None]/255*np.array([6,3,12],np.float32); o[...,3]+=k; o=o.reshape(H,Z,W,Z,4).mean((1,3)); return spr(f'face{i}{md}',o[...,:3],o[...,3])
 def bubble_job(_):
     B=[];Hd=[]
     for n,f in(('burst',arms.burst),('bubble0',arms.bubble(*arms.BUB[0])),('bubble1',arms.bubble(*arms.BUB[1]))): b,h=spr(n,*spr1(f)); B+=b; Hd+=h
@@ -35,7 +45,7 @@ def claw_job(_):
     g,al=spr1(claws); return spr('claws',g,al)
 def meter_job(_):
     B=[];Hd=[]
-    for n,f in(('heart0',lambda s:heart(s,100,100,9.5,0)),('heart1',lambda s:heart(s,100,100,9.5,1)),('heart2',lambda s:heart(s,100,100,11,1,True)),('pip0',lambda s:pip(s,100.5,100.5,7.6,0)),('pip1',lambda s:pip(s,100.5,100.5,7.6,1)),('tarm',lambda s:tonearm(s,po(.66,-24)))): b,h=spr(n,*spr1(f)); B+=b; Hd+=h
+    for n,f in(('heart0',lambda s:heart(s,100,100,9.5,0)),('heart1',lambda s:heart(s,100,100,9.5,1)),('heart2',lambda s:heart(s,100,100,11,1,True)),('big0',lambda s:heart(s,100,100,12.5,0)),('big1',lambda s:heart(s,100,100,12.5,1)),('tarm',lambda s:tonearm(s,po(.66,-24)))): b,h=spr(n,*spr1(f)); B+=b; Hd+=h
     return B,Hd
 def title_job(_):
     a=[small(title(k)) for k in range(3)]; return [('title',u32(panel(a[0]))),('pills',col(np.array([u32(panel(v[240:278])) for v in a])))],['enum { PILL_Y=240, PILL_H=38 };']
@@ -138,7 +148,7 @@ def sound_job(_):
     return [('drums',(dr*22000).astype('<i2')),('fx3',(np.concatenate(fx)*32000).astype('<i2')),('cheer',(c/np.abs(c).max()*26000).astype('<i2'))],Hd+[f'enum {{ CHEER_N={len(c)} }};']
 def go(a): return a[0](a[1])
 if __name__=='__main__':
-    cv=sorted(glob.glob('covers/*.jpg')); J=[(demon_job,(i,k)) for i in range(4) for k in range(3)]+[(arm_job,(i,k)) for i in range(4) for k in(0,1)]+[(bubble_job,0)]+[(f,0) for f in(over_job,point_job,hand_job,claw_job,shop_job,meter_job,title_job,font_job,deck_job,crowd_job,sound_job)]+[(cover_job,f) for f in cv]
+    cv=sorted(glob.glob('covers/*.jpg')); J=[(demon_job,(i,k)) for i in range(4) for k in range(3)]+[(face_job,(i,k)) for i in range(4) for k in range(3)]+[(arm_job,(i,k)) for i in range(4) for k in(0,1)]+[(bubble_job,0)]+[(f,0) for f in(over_job,point_job,hand_job,claw_job,shop_job,meter_job,title_job,font_job,deck_job,crowd_job,sound_job)]+[(cover_job,f) for f in cv]
     if len(sys.argv)>1: J=[j for j in J if j[0].__name__.split('_')[0] in sys.argv[1:]]
     with P(4) as p: R=list(p.map(go,J))
     blobs=[]; hdr=[f'enum {{ COVERS={len(cv)}, COVER={COVER}, COVER_Y2={int(413+2*DN)} }};']; co=[]

@@ -18,10 +18,10 @@ static void shot(const Game *g, const char *n)
 int main(int c, char **v)
 {
     static Game g, k; char n[24]; dir = c > 1 ? v[1] : ".";
-    game_init(&g, 77); g.sound_ok = 1; g.you = 3; g.demon = 7; g.dim = 1; g.clock = 3.1f; g.run_t = 10; g.lvl = 4; g.fps10 = 600; g.draw_ms10 = 52; g.lift = 0; g.song = 0; g.idle = 0;
+    game_init(&g, 77); g.sound_ok = 1; g.you = 3; g.dim = 1; g.clock = 3.1f; g.run_t = 10; g.lvl = 4; g.fps10 = 600; g.draw_ms10 = 52; g.lift = 0; g.song = 0; g.idle = 0;
     g.state = ST_TITLE; for (g.sound = 0; g.sound < 3; g.sound++) { snprintf(n, sizeof n, "title%d", g.sound); shot(&g, n); }
     g.sound = 0; g.state = ST_CITY; g.choice = 4; g.city = 3; shot(&g, "city"); g.choice = 0; shot(&g, "city0");
-    g.state = ST_PLAY; g.out = .95f; g.expose = .97f; g.vel = 240; g.combo = 3;
+    g.state = ST_PLAY; g.out = .95f; g.need = 9; g.vel = 240; g.combo = 3;
     for (int i = 0; i < 4; i++)
         for (int m = 0; m < 3; m++) { g.who = i; g.city = i; g.mood = m; g.swipe = m == 1 && i == 1 ? .8f : 0; g.flash = g.swipe * .6f; g.flash_c = 0xff1830; snprintf(n, sizeof n, "mood%d%d", i, m); shot(&g, n); }
     g.mood = 0; g.swipe = g.flash = 0; g.out = .74f;
@@ -34,11 +34,17 @@ int main(int c, char **v)
     /* claws, blocks, the last stand, the dark */
     k = g; k.mode = M_PULL; k.out = .93f; k.vel = 200; k.combo = 3; k.lvl = 1;
     for (int i = 0; i < 4; i++) for (int s = 0; s < 2; s++) {
-        k.who = i; k.city = i; k.demon = 9 - i * 2 - s; k.dark = .88f * (1 - k.demon / 10.f); k.claw_s = s; k.blocks = i ? 3 : 0;
+        k.who = i; k.city = i; k.out = .35f + .08f * (float)(i * 2 + s); k.dark = .7f * k.out; k.claw_s = s; k.blocks = i ? 3 : 0;
         k.claw = CLAW_UP; k.mood = 0; k.clock = 3.1f + .06f * (float)i; k.bub_t = k.burst_t = 0; snprintf(n, sizeof n, "claw%d%d", i, s); shot(&k, n);
         k.claw = CLAW_OFF; k.mood = 2; k.bub_t = 1.4f; k.burst_t = .2f; k.bub_s = s; for (int j = 0; j < 3; j++) k.swear[j] = (i * 6 + s * 3 + j) % 12; snprintf(n, sizeof n, "block%d%d", i, s); shot(&k, n);
     }
-    k.claw = 0; k.bub_t = k.burst_t = 0; k.demon = 0; k.last = 1; k.out = .5f; k.dark = .88f; k.mood = 0; shot(&k, "last"); k.last = 0; k.demon = 2; k.msg_t = 1; k.out = .02f; k.dark = .7f; shot(&k, "back"); k.msg_t = 0; k.out = .3f; k.claw = CLAW_UP; shot(&k, "low");
+    k.claw = 0; k.bub_t = k.burst_t = 0;
+    for (int i = 0; i < 4; i++) {
+        k.who = k.city = i; k.out = .42f; k.dark = .3f; k.mood = 0; k.slow_t = 0; snprintf(n, sizeof n, "bar%da", i); shot(&k, n);
+        k.out = .62f; k.from = .47f; k.jump_t = .5f; k.slow_t = 3; k.mood = 2; k.dark = .47f; snprintf(n, sizeof n, "bar%db", i); shot(&k, n);
+        k.jump_t = 0; k.slow_t = 0; k.out = .93f; k.mood = 0; k.dark = .8f; k.claw = CLAW_UP; snprintf(n, sizeof n, "bar%dc", i); shot(&k, n); k.claw = 0;
+    }
+    k.out = 0; k.mood = 1; k.dark = 0; shot(&k, "bar0"); k.out = .3f; k.mood = 0; k.claw = CLAW_UP; shot(&k, "low");
     k.claw = 0; k.state = ST_BANISH; k.out = 1; k.dark = 1; k.mood = 2; for (int i = 0; i < 4; i++) { k.who = i; k.city = i; k.end_t = .3f + .5f * (float)i; snprintf(n, sizeof n, "banish%d", i); shot(&k, n); }
     k.state = ST_FINISH; k.sym = 4; k.cast = k.end_t = .5f; shot(&k, "finish0"); k.end_t = 1.6f; k.cast = 1.6f; k.dark = .2f; k.mist = .25f; shot(&k, "finish1");
     k = g; k.state = ST_SOLO; k.city = 0; k.lvl = 3; k.total = 19; k.left = 4; k.over = -1; k.ph = SO_INTRO; k.run_t = 1; shot(&k, "solo0");
