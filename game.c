@@ -27,6 +27,7 @@ enum { STEP = 24 };                      /* wheel units to the next symbol */
 enum { SAFE_SPEED = 280, NEAR = 205, STILL = 35, COMBO = 5 };   /* wheel units a second; a turn is 200 */
 #define DRAW_T .6f                       /* the finger's time over the symbol */
 #define TRAIL_T 1.3f                     /* each bit of trail fades over this */
+#define CRACK_T .9f                      /* the crack is heard out, then the death sound */
 enum { NUTS = 12 };                      /* beats of anything goes */
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float rnd(Game *g, float a, float b)
@@ -345,6 +346,7 @@ void game_tick(Game *g, float dt, int wheel)
         if (g->wheel_acc > STEP) { g->wheel_acc = 0; g->menu = 1; }
         if (g->wheel_acc < -STEP) { g->wheel_acc = 0; g->menu = 0; }
         g->end_t += dt; g->motor = g->tempo = g->state == ST_WIN && g->end_t > 4.2f ? 1024 : 0;     /* the success sound has the room to itself */
+        if (g->state == ST_CRACK && g->end_t >= CRACK_T && g->end_t - dt < CRACK_T) g->snd2 = SND_DEATH;
         if (g->state == ST_CRACK) g->out = clampf(g->out - dt * .7f, 0, 1);
         return;
     }
@@ -378,6 +380,7 @@ void game_tick(Game *g, float dt, int wheel)
         return;
     }
     g->mode_t -= dt; g->safe_t -= dt; g->fizzle -= dt; g->slow_t -= dt; g->ease_t -= dt; g->rest_t -= dt; g->bub_t -= dt; g->burst_t -= dt; g->msg_t -= dt;
+    if (g->last) g->slow_t = 1;              /* nothing left in it: it sinks slowly until it's out or all the way in */
     g->tempo = g->mode == M_RED || g->mode == M_WARN ? 420 : 1024;    /* the music sags as it attacks */
     g->motor = touch ? 0 : g->tempo;
     /* pull: either way counts, the same */
@@ -393,7 +396,7 @@ void game_tick(Game *g, float dt, int wheel)
         if (g->mode == M_PULL && speed < 25) g->out -= (g->ease_t > 0 ? gentle : sink) * dt;
     } else if (g->mode == M_RED) g->out -= gentle * dt;
     g->out = clampf(g->out, 0, 1);
-    if (g->last && g->out <= 0) { g->last = 0; g->demon = 2; g->msg_t = 1.8f; g->backs++; expose_at(g, 0); g->snd = SND_MURMUR; }
+    if (g->last && g->out <= 0) { g->last = 0; g->slow_t = 0; g->demon = 2; g->msg_t = 1.8f; g->backs++; expose_at(g, 0); g->snd = SND_MURMUR; }
     if (speed > SAFE_SPEED) g->tension += (.35f + (speed - SAFE_SPEED) / 260) * dt;
     else g->tension -= .45f * dt;
     g->tension = clampf(g->tension, 0, 1);
@@ -429,7 +432,7 @@ void game_tick(Game *g, float dt, int wheel)
             g->shake = 1; flash(g, 0xff1830); g->snd = SND_HIT; expose_at(g, g->out);
             recover(g);
             if (g->claw_t > 1) g->claw_t = 1;                       /* it hits right back */
-            if (g->demon <= 0) { g->last = 1; g->lasts++; g->slow_t = 0; g->claw_t = 1.6f; if (g->attack_t < 3) g->attack_t = 3; if (g->out >= FREE) banish(g); }
+            if (g->demon <= 0) { g->last = 1; g->lasts++; g->claw_t = 1.6f; if (g->attack_t < 3) g->attack_t = 3; if (g->out >= FREE) banish(g); }
         }
         break;
     case M_WARN:
@@ -1180,9 +1183,13 @@ static void row(u32 *b, int y, int h, int x, const char *l, const char *v, int o
 static void ending(const Game *g, u32 *b)
 {
     if (g->state != ST_WIN) {
-        rect(b, 0, 164, SW, 156, 0x06030c, 226);
-        centre(b, &HUGE_, 189, g->state == ST_CRACK ? "It cracked!" : "Ya dead fool!", 0xff50b4);
-        row(b, 235, 36, 30, "Press Centre to try again", 0, !g->menu); row(b, 271, 36, 30, "Back to title", 0, g->menu);
+        for (int y = 0; y < SH; y++) {                              /* the scene goes dark, more so further down */
+            unsigned k = y < 200 ? 108 - (unsigned)y * 77 / 200 : 31;
+            for (int x = 0; x < SW; x++) { u32 *p = b + x * SH + SH - 1 - y; *p = mul(*p, k) | 0xff000000; }
+        }
+        sprite(b, a_over, over_X, over_P, over_W, over_N, 0, 0);
+        centre(b, &BIG, 180, g->state == ST_CRACK ? "It cracked!" : "Ya dead fool!", 0xff50b4);
+        row(b, 228, 36, 30, "Press Centre to try again", 0, !g->menu); row(b, 264, 36, 30, "Back to title", 0, g->menu);
         return;
     }
     rect(b, 0, 64, SW, 190, 0x06030c, 226);

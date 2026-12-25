@@ -21,6 +21,12 @@ def bubble_job(_):
     Hd.append('static const short hit_at[4][2][2] = {'+', '.join('{'+', '.join('{%d, %d}'%arms.at(i,s) for s in(0,1))+'}' for i in range(4))+'};')
     Hd.append(f'enum {{ WIG={arms.WIG}, MARKS={len(arms.SHEET)}, MARK_N=88, TINY_N=34, ARROW_N=48 }};')
     return B+[('marks',col(arms.big_marks())),('swear',col(arms.small_marks())),('arrow',col(arms.arrow_mask()))],Hd
+def over_job(_):                                      # GAME OVER, as wide as the screen, on a soft dark halo
+    from PIL import Image, ImageFilter
+    im=Image.open('gameover.png').convert('RGBA'); im=im.crop(im.getbbox()); h=round(W*im.height/im.width); a=np.asarray(im).astype(np.float32); a[...,:3]*=a[...,3:]/255
+    a=np.dstack([np.asarray(Image.fromarray(a[...,k]).resize((W,h),Image.BOX)) for k in range(4)]); f=np.zeros((H,W,4),np.float32); f[6:6+h]=a
+    al=f[...,3]; dark=np.minimum(np.asarray(Image.fromarray(al.astype('u1')).filter(ImageFilter.GaussianBlur(5))).astype(np.float32)*.9,255)*(1-al/255)
+    return spr('over',f[...,:3]+dark[...,None]/255*np.array([6,3,12],np.float32),al+dark)
 def hand_job(_):
     g,al=spr1(lambda sc:hand9.rest(sc,20,-16)); g[318:]=0; al[318:]=0; B,Hd=spr('hand',g,al); Hd.append('enum { HAND_DX=20,HAND_DY=-16 };'); return B,Hd
 def point_job(_):
@@ -132,7 +138,7 @@ def sound_job(_):
     return [('drums',(dr*22000).astype('<i2')),('fx3',(np.concatenate(fx)*32000).astype('<i2')),('cheer',(c/np.abs(c).max()*26000).astype('<i2'))],Hd+[f'enum {{ CHEER_N={len(c)} }};']
 def go(a): return a[0](a[1])
 if __name__=='__main__':
-    cv=sorted(glob.glob('covers/*.jpg')); J=[(demon_job,(i,k)) for i in range(4) for k in range(3)]+[(arm_job,(i,k)) for i in range(4) for k in(0,1)]+[(bubble_job,0)]+[(f,0) for f in(point_job,hand_job,claw_job,shop_job,meter_job,title_job,font_job,deck_job,crowd_job,sound_job)]+[(cover_job,f) for f in cv]
+    cv=sorted(glob.glob('covers/*.jpg')); J=[(demon_job,(i,k)) for i in range(4) for k in range(3)]+[(arm_job,(i,k)) for i in range(4) for k in(0,1)]+[(bubble_job,0)]+[(f,0) for f in(over_job,point_job,hand_job,claw_job,shop_job,meter_job,title_job,font_job,deck_job,crowd_job,sound_job)]+[(cover_job,f) for f in cv]
     if len(sys.argv)>1: J=[j for j in J if j[0].__name__.split('_')[0] in sys.argv[1:]]
     with P(4) as p: R=list(p.map(go,J))
     blobs=[]; hdr=[f'enum {{ COVERS={len(cv)}, COVER={COVER}, COVER_Y2={int(413+2*DN)} }};']; co=[]

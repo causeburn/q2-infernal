@@ -14,6 +14,9 @@ static void ppm(Game*g,const char*n){game_draw(g,b,audio_pos());FILE*f=fopen(n,"
 static void codes(void){static Game g;game_init(&g,1);int a=g.sound;game_key(&g,223,1);int b=g.sound;game_key(&g,222,1);printf("buttons: sound %d, next %d, prev %d",a,b,g.sound);
  for(int s=0;s<2;s++)for(int k=222;k<224;k++){g.state=ST_PLAY;g.you=5;g.claw=CLAW_UP;g.claw_s=s;g.blocks=0;g.out=.8f;game_key(&g,k,1);printf(", %s claw %d %s",s?"right":"left",k,g.blocks?"blocked":"not blocked");}
  g.you=1;g.state=ST_PLAY;g.snd2=0;g.claw=CLAW_UP;g.claw_s=0;game_key(&g,223,1);printf("; last heart: state %d sound %d",g.state,g.snd2);g.end_t=2;g.snd2=0;game_key(&g,218,1);printf(", again: state %d sound %d\n",g.state,g.snd2);
+
+ g.state=ST_CRACK;g.end_t=0;g.snd2=0;for(int i=1;i<200;i++){game_tick(&g,1/60.f,0);if(g.snd2){printf("cracked: sound %d after %.2f s\n",g.snd2,i/60.);g.snd2=0;}}
+ for(int l=0;l<3;l++)for(int z=0;z<2;z++){static Game q;game_init(&q,1);q.level=l;q.lvl=1;q.state=ST_PLAY;q.you=5;q.demon=z?0:10;q.last=z;q.out=1;q.expose=2;float t=0;if(z)q.out=.94f;for(;q.out>.5f&&t<99;t+=1/60.f){q.claw_t=q.attack_t=9;q.mode=M_PULL;game_tick(&q,1/60.f,0);}printf("%s sinks %.3f/s%s",z?"no health":"normal",(z?.44f:.5f)/t,z?"\n":", ");}
  audio_mode(0);audio_motor(0);audio_tempo(0);audio_scene(1);rms(1);audio_fx2(SND_DEATH);rms(1);printf("death sound:");for(int i=0;i<7;i++)printf(" %d",rms(1));audio_fx2(SND_DEATH);rms(1);audio_fx2(SND_STOP);rms(.03);printf(", cut off: %d\n",rms(1));}
 int main(int c,char**v){
  song_init(v[1]); codes(); audio_mode(0); audio_motor(1024);audio_tempo(1024);

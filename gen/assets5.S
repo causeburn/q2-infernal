@@ -377,6 +377,10 @@ a_swear:
 a_arrow:
 .incbin "gen/arrow.bin"
 .balign 16
+.globl a_over
+a_over:
+.incbin "gen/over.bin"
+.balign 16
 .globl a_point
 a_point:
 .incbin "gen/point.bin"
