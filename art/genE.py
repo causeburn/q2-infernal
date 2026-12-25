@@ -104,9 +104,8 @@ def sound_job(_):
     for f,g_ in((523,.5),(1187,.35),(1741,.25),(2630,.16)): o+=g_*np.sin(2*np.pi*f*t)*np.exp(-t*(9+f/260))
     add('BLOCK',np.tanh(o),.75)
     import subprocess
-    have=os.path.exists('success.wav')                # the person's own; without it the old jingle plays
-    if have: v=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i','success.wav','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout,'f4').astype(float); on=np.where(np.abs(v)>.004)[0]; v=v[max(0,on[0]-800):on[-1]+800]; add('SUCCESS',v.copy(),.66)
-    Hd.append(f'#define HAS_SUCCESS {int(have)}')
+    # the person's own sounds, silence trimmed off both ends
+    for name,f in(('SUCCESS','success.wav'),('DEATH','death.mp3')): v=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,'f4').astype(float); on=np.where(np.abs(v)>.004)[0]; add(name,v[max(0,on[0]-800):on[-1]+800].copy(),.66)
     # drums for the solo, four beats a loop: steady, and for going nuts
     BT=79380//4; dr=np.zeros((2,79380*2)); tt=np.arange(12000)/SR; z=rng.standard_normal(12000); kick=np.sin(2*np.pi*(48*tt+7*(1-np.exp(-tt*28))))*np.exp(-tt*13); hat=np.diff(z,prepend=0)*np.exp(-tt*45); clap=(z-np.convolve(z,np.ones(40)/40,'same'))*np.exp(-tt*16)
     def put(k,y,b,g_): a=int(b*BT); dr[k,a:a+len(y)]+=y*g_

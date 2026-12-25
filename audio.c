@@ -33,15 +33,11 @@ static struct { const short *data; int end, from, ch; } song = {0, TURN, 0, 1};
 static int ready, rewind_in, song_out, mode, vol = 256;
 static int64_t sp, cp;     /* where the song is, where the scratch is */
 static const short *fx_at, *fb_at;
-static int fx_left, fb_left, beat_v, crowd_v, cheer_at, drum_v, drum_at, drum_k;
+static int fx_left, fb_left, fb_fade, beat_v, crowd_v, cheer_at, drum_v, drum_at, drum_k;
 #define FX(n) {a_fx, FX_##n, FX_##n##_N}
 #define FX2(n) {a_fx2, FX2_##n, FX2_##n##_N}
 #define FX3(n) {a_fx3, FX3_##n, FX3_##n##_N}
-static const struct { const unsigned char *data; int at, n; } fx_tab[] = {FX(GROWL), FX(CAST), FX(HIT), FX(HURT), FX(WARN), FX(CRACK), FX(WIN), FX2(SCREAM), FX2(TICK), FX2(TOCK), FX2(BANISH), FX3(FLIP), FX3(GRAB), FX3(MURMUR), FX3(ROAR), FX3(CLAW), FX3(BLOCK),
-#if HAS_SUCCESS
-    FX3(SUCCESS),
-#endif
-};
+static const struct { const unsigned char *data; int at, n; } fx_tab[] = {FX(GROWL), FX(CAST), FX(HIT), FX(HURT), FX(WARN), FX(CRACK), FX(WIN), FX2(SCREAM), FX2(TICK), FX2(TOCK), FX2(BANISH), FX3(FLIP), FX3(GRAB), FX3(MURMUR), FX3(ROAR), FX3(CLAW), FX3(BLOCK), FX3(SUCCESS), FX3(DEATH)};
 enum { FX_COUNT = sizeof fx_tab / sizeof *fx_tab };
 void audio_scene(int v) { __atomic_store_n(&scene, v, __ATOMIC_RELAXED); }
 void audio_drums(int v) { __atomic_store_n(&drums_in, v, __ATOMIC_RELAXED); }
@@ -72,7 +68,8 @@ void audio_mix(short *out, int n)
     if (id >= 1 && id <= FX_COUNT) { fx_at = (const short *)(const void *)fx_tab[id - 1].data + fx_tab[id - 1].at; fx_left = fx_tab[id - 1].n; }
     int at = __atomic_load_n(&scene, __ATOMIC_RELAXED), solo = at == 2 || at == 4 || at == 5, on = at == 2 || at == 5, drums = __atomic_load_n(&drums_in, __ATOMIC_RELAXED);
     id = __atomic_exchange_n(&fx2_in, 0, __ATOMIC_RELAXED);
-    if (id >= 1 && id <= FX_COUNT) { fb_at = (const short *)(const void *)fx_tab[id - 1].data + fx_tab[id - 1].at; fb_left = fx_tab[id - 1].n; }
+    if (id >= 1 && id <= FX_COUNT) { fb_at = (const short *)(const void *)fx_tab[id - 1].data + fx_tab[id - 1].at; fb_left = fx_tab[id - 1].n; fb_fade = 0; }
+    else if (id < 0 && fb_left > 1024) { fb_left = 1024; fb_fade = 1; }     /* cut it short, without a click */
     /* Wheel travel comes in lumps, one a UI pass; let it out over about 15 ms, smoothed again. */
     double dt = n / (double)RATE, want = pending / (.015 * RATE);
     double w1 = rate_w + (want - rate_w) * (1 - exp(-dt / .006));
@@ -153,7 +150,7 @@ void audio_mix(short *out, int n)
             if (++cheer_at >= CHEER_N) cheer_at = 0;
             L += x; R += x;
         }
-        if (fb_left) { int x = *fb_at++; fb_left--; if (md < 2) { L += x; R += x; } }
+        if (fb_left) { int x = *fb_at++; if (fb_fade) x = x * fb_left / 1024; fb_left--; if (md < 2) { L += x; R += x; } }
         if (fx_left) { int x = *fx_at++; fx_left--; if (md < 2) { L += x; R += x; } }
         if (L > 32767) L = 32767;
         if (L < -32768) L = -32768;

@@ -12,10 +12,11 @@ def shot(n):
     o=int(open('/tmp/emu/off').read() or 0); a=np.fromfile('/tmp/emu/fb','<u4').reshape(750,320)[o:o+375]
     assert (a>>24==255).all(); v=a[:,::-1].T; Image.fromarray(np.dstack([v>>16&255,v>>8&255,v&255]).astype('u1')).save(f'/tmp/emu/{n}.png')
 def key(c): s.send(b'k d %d'%c); time.sleep(.05); s.send(b'k u %d'%c); time.sleep(.1)
+PREV,NEXT=222,223          # what q2-pod really sends (KEY_BACK_BTN, KEY_FWD_BTN); 163 and 165 are its wheel codes
 def spin(sec,u):
     e=time.time()+sec
     while time.time()<e: s.send(b'w %d'%u); time.sleep(.016)
-time.sleep(1.5); shot(0); key(163); time.sleep(.2); shot(1); key(165); key(218); time.sleep(.3); key(163); key(163); time.sleep(1); shot(2); key(218)
+time.sleep(1.5); shot(0); key(NEXT); time.sleep(.2); shot(1); key(PREV); key(218); time.sleep(.3); key(NEXT); key(NEXT); time.sleep(1); shot(2); key(218)
 time.sleep(3); shot(3); time.sleep(4.2)
 t0=time.time()
 while time.time()-t0<8: s.send(b'w 3'); time.sleep(.016)

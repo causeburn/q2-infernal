@@ -10,8 +10,13 @@
 static short p[512]; static u32 b[SW*SH];
 static int rms(double sec){double s=0;int n=sec*44100/256;for(int i=0;i<n;i++){audio_mix(p,256);for(int j=0;j<512;j++)s+=p[j]*(double)p[j];}return sqrt(s/n/512);}
 static void ppm(Game*g,const char*n){game_draw(g,b,audio_pos());FILE*f=fopen(n,"wb");fprintf(f,"P6 375 320 255\n");for(int y=0;y<SH;y++)for(int x=0;x<SW;x++){u32 c=b[x*SH+SH-1-y];fputc(c>>16,f);fputc(c>>8,f);fputc(c,f);}fclose(f);}
+/* the codes q2-pod sends, as numbers on purpose: 222 is Prev, 223 is Next */
+static void codes(void){static Game g;game_init(&g,1);int a=g.sound;game_key(&g,223,1);int b=g.sound;game_key(&g,222,1);printf("buttons: sound %d, next %d, prev %d",a,b,g.sound);
+ for(int s=0;s<2;s++)for(int k=222;k<224;k++){g.state=ST_PLAY;g.you=5;g.claw=CLAW_UP;g.claw_s=s;g.blocks=0;g.out=.8f;game_key(&g,k,1);printf(", %s claw %d %s",s?"right":"left",k,g.blocks?"blocked":"not blocked");}
+ g.you=1;g.state=ST_PLAY;g.snd2=0;g.claw=CLAW_UP;g.claw_s=0;game_key(&g,223,1);printf("; last heart: state %d sound %d",g.state,g.snd2);g.end_t=2;g.snd2=0;game_key(&g,218,1);printf(", again: state %d sound %d\n",g.state,g.snd2);
+ audio_mode(0);audio_motor(0);audio_tempo(0);audio_scene(1);rms(1);audio_fx2(SND_DEATH);rms(1);printf("death sound:");for(int i=0;i<7;i++)printf(" %d",rms(1));audio_fx2(SND_DEATH);rms(1);audio_fx2(SND_STOP);rms(.03);printf(", cut off: %d\n",rms(1));}
 int main(int c,char**v){
- song_init(v[1]); audio_motor(1024);audio_tempo(1024);
+ song_init(v[1]); codes(); audio_mode(0); audio_motor(1024);audio_tempo(1024);
  for(int i=0;i<4;i++){song_want(i);struct timespec z={1,200000000};nanosleep(&z,0);printf("song %d rms:",i+1);int bad=0;for(int k=0;k<14;k++){int r=rms(10);if(r<300)bad++;if(k<3||k>11)printf(" %d",r);}printf("  quiet stretches %d pos %d\n",bad,audio_song_pos());}
  for(int m=0;m<3;m++){audio_mode(m);audio_wheel(0);rms(.5);audio_scene(0);
   int a0=audio_song_pos();rms(2);int a1=audio_song_pos();int q=rms(.5);a1=audio_song_pos();
@@ -29,7 +34,7 @@ int main(int c,char**v){
   printf(", hand %s: like the beat %s %.2f, the other way %.2f",dir<0?"clockwise":"back",dir<0?"forwards":"backwards",best,wrong);(void)off;}
  audio_wheel(0);rms(.5);audio_motor(0);rms(1);audio_drums(1);rms(.3);printf(", drums %d",rms(3.6));audio_drums(2);printf(" nuts %d",rms(3.6));audio_drums(0);rms(.5);printf(" off %d",rms(1));audio_scene(5);rms(.5);{int p0=audio_pos();for(int k=0;k<60;k++){audio_wheel(5);rms(1/60.);}printf(", watching: wheel moves it %d",audio_pos()-p0);audio_motor(4000);rms(.5);p0=audio_pos();rms(.5);printf(" itself %d",audio_pos()-p0);audio_motor(-4000);rms(.5);p0=audio_pos();rms(.5);printf(" back %d",audio_pos()-p0);audio_motor(0);rms(1);}audio_scene(2);rms(.5);audio_crowd(256);rms(1);printf(", crowd %d",rms(2));audio_fx2(SND_ROAR);printf(", roar %d\n",rms(1.5));
  FILE*fs=fopen("solo.raw","wb");for(int k=0;k<1440;k++){double t=k/180.,v=t<1.5?0:t<4?330*sin(t*22):t<5?160:t<6?-200:380*sin(t*30);static double u;audio_motor(v==0?1024:0);u-=v/180;int w=(int)u;u-=w;audio_wheel(w);audio_crowd(40+(int)(t*24));if(k==1200)audio_fx2(SND_ROAR);audio_mix(p,245);fwrite(p,4,245,fs);}fclose(fs);
- audio_motor(1024);audio_scene(4);rms(1);printf("on hold %d",rms(1));audio_scene(3);rms(1);int lo=rms(4);for(int i=SND_FLIP;i<=SND_BLOCK+HAS_SUCCESS;i++){audio_fx(i);printf(", fx%d %d",i,rms(.2));rms(2.5);}audio_scene(0);rms(1);printf(", shop %d, back in the fight %d\n",lo,rms(4));}
+ audio_motor(1024);audio_scene(4);rms(1);printf("on hold %d",rms(1));audio_scene(3);rms(1);int lo=rms(4);for(int i=SND_FLIP;i<=SND_DEATH;i++){audio_fx(i);printf(", fx%d %d",i,rms(.2));rms(2.5);}audio_scene(0);rms(1);printf(", shop %d, back in the fight %d\n",lo,rms(4));}
  song_quit();
  Game g;game_init(&g,3);game_key(&g,KEY_CENTRE,1);g.choice=1;game_key(&g,KEY_CENTRE,1);
  for(int i=0;i<500;i++)game_tick(&g,1/60.f,4); printf("state %d spin5=%d\n",g.state,g.state==ST_PLAY);

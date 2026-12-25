@@ -4,4 +4,3 @@ inc/
 *.pkl
 __pycache__/
 art/icon*.png
-art/success.wav

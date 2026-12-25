@@ -2,12 +2,12 @@
 #ifndef GAME_H
 #define GAME_H
 #include <stdint.h>
-enum { SW=375, SH=320, KEY_RETURN=170, KEY_CENTRE=218, KEY_NEXT=163, KEY_PREV=165, HEARTS=5, DEMON=10, HYPE=23 };
+enum { SW=375, SH=320, KEY_RETURN=170, KEY_CENTRE=218, KEY_NEXT=223, KEY_PREV=222, HEARTS=5, DEMON=10, HYPE=23 };
 typedef uint32_t u32;
 enum { ST_TITLE, ST_CITY, ST_INTRO, ST_PLAY, ST_BANISH, ST_MATCH, ST_FINISH, ST_WIN, ST_HURT, ST_CRACK, ST_SOLO, ST_DIG };   /* the last two: the games between records */
 enum { M_PULL, M_PINK, M_CAST, M_WARN, M_RED };   /* what the demon is up to */
 enum { SND_GROWL=1, SND_CAST, SND_HIT, SND_HURT, SND_WARN, SND_CRACK, SND_WIN, SND_SCREAM, SND_TICK, SND_TOCK, SND_BANISH,
-    SND_FLIP, SND_GRAB, SND_MURMUR, SND_ROAR, SND_CLAW, SND_BLOCK, SND_SUCCESS };
+    SND_FLIP, SND_GRAB, SND_MURMUR, SND_ROAR, SND_CLAW, SND_BLOCK, SND_SUCCESS, SND_DEATH, SND_STOP=-1 };
 enum { CLAW_NONE, CLAW_UP, CLAW_OFF };             /* an arm: at rest, wiggling its claws, knocked away */
 enum { SO_INTRO, SO_WATCH, SO_TURN, SO_RESULT, SO_NUTS };   /* the solo: the record plays a pattern, you play it back, four times, then anything goes */
 enum { MOVES=7, ROUNDS=4 };

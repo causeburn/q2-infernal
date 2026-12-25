@@ -48,8 +48,11 @@ static float harder(const Game *g, float v, float each, float least)
 static float match_time(const Game *g) { return harder(g, 8, .95f, .6f); }
 static void song(Game *g, int i) { if (g->song != i) { g->song = i; g->song_changed = 1; } else g->rewind = 1; }
 /* hearts: how many to begin with */
+/* the death sound plays from here until it ends or a new game cuts it off */
+static void dead(Game *g) { g->state = ST_HURT; g->end_t = 0; g->menu = 0; g->wheel_acc = 0; g->snd2 = SND_DEATH; }
 static void start(Game *g, int lvl, int hearts)
 {
+    g->snd2 = SND_STOP;
     g->lvl = lvl; g->who = (lvl - 1) % 4;
     if (g->choice) g->city = g->choice - 1;
     else { int old = g->city; do g->city = (int)rnd(g, 0, 3.99f); while (g->city == old); }
@@ -99,7 +102,7 @@ static void between(Game *g)
     g->haunted = (int)rnd(g, 5, (float)COVERS - 3.01f);
 }
 static float intro_time(const Game *g) { return g->sound == 0 ? 6.f : 3.f; }
-static void title(Game *g) { g->state = ST_TITLE; g->paused = 0; g->mist = 0; g->cast = -1; g->swipe = g->flash = g->shake = 0; }
+static void title(Game *g) { g->state = ST_TITLE; g->snd2 = SND_STOP; g->paused = 0; g->mist = 0; g->cast = -1; g->swipe = g->flash = g->shake = 0; }
 /* the haunted cover shows its face only while it is on its way over, and hides it better every time */
 static float face(const Game *g)
 {
@@ -199,7 +202,7 @@ static void deal(Game *g)
 static void hurt(Game *g, int n)
 {
     g->you -= n; g->swipe = 1; g->shake = 1; flash(g, 0xff1830); g->snd = SND_HURT; g->safe_t = 1.1f; g->combo = 0; g->zone_t = 0; g->mood = 1; g->mood_t = 1.7f;
-    if (g->you <= 0) { g->you = 0; g->state = ST_HURT; g->end_t = 0; g->menu = 0; g->wheel_acc = 0; }
+    if (g->you <= 0) { g->you = 0; dead(g); }
 }
 /* After a pink: a moment's peace, unless it is desperate, when red can come straight after. */
 static void recover(Game *g)
@@ -264,7 +267,7 @@ static void dig(Game *g, float dt, int wheel)
     g->run_t += dt; g->motor = g->tempo = 1024; g->sorry -= dt;
     if (g->over >= 0) {
         g->over += dt;
-        if (g->you <= 0) { if (g->over > 1.4f) { g->state = ST_HURT; g->end_t = 0; g->menu = 0; g->wheel_acc = 0; } }
+        if (g->you <= 0) { if (g->over > 1.4f) dead(g); }
         else if (g->over > (g->won ? 2.6f : 1.8f)) start(g, g->lvl, g->you);
         return;
     }
@@ -341,7 +344,7 @@ void game_tick(Game *g, float dt, int wheel)
         g->wheel_acc -= wheel;
         if (g->wheel_acc > STEP) { g->wheel_acc = 0; g->menu = 1; }
         if (g->wheel_acc < -STEP) { g->wheel_acc = 0; g->menu = 0; }
-        g->end_t += dt; g->motor = g->tempo = g->state == ST_WIN && (!HAS_SUCCESS || g->end_t > 4.2f) ? 1024 : 0;     /* the success sound has the room to itself */
+        g->end_t += dt; g->motor = g->tempo = g->state == ST_WIN && g->end_t > 4.2f ? 1024 : 0;     /* the success sound has the room to itself */
         if (g->state == ST_CRACK) g->out = clampf(g->out - dt * .7f, 0, 1);
         return;
     }
@@ -369,9 +372,9 @@ void game_tick(Game *g, float dt, int wheel)
         g->end_t += dt; g->motor = g->tempo = 0;
         if (g->cast < 0) g->cast = -1;
         if (was < DRAW_T && g->end_t >= DRAW_T) { g->snd = SND_SCREAM; flash(g, 0xff1830); g->demon = 0; }
-        if (HAS_SUCCESS && was < DRAW_T + .5f && g->end_t >= DRAW_T + .5f) g->snd2 = SND_SUCCESS;
+        if (was < DRAW_T + .5f && g->end_t >= DRAW_T + .5f) g->snd2 = SND_SUCCESS;
         if (g->end_t > DRAW_T) { g->shake = clampf(1.2f - g->mist, 0, 1); if (g->end_t > DRAW_T + .5f) g->mist += dt / 2.3f; }
-        if (g->mist >= 1) { g->state = ST_WIN; g->end_t = 0; g->mist = 1; if (!HAS_SUCCESS) g->snd = SND_WIN; g->menu = 0; g->wheel_acc = 0; g->gained = g->you < HEARTS; g->you += g->gained; if (g->lvl > g->best) { g->best = g->lvl; g->save = 1; } }
+        if (g->mist >= 1) { g->state = ST_WIN; g->end_t = 0; g->mist = 1; g->menu = 0; g->wheel_acc = 0; g->gained = g->you < HEARTS; g->you += g->gained; if (g->lvl > g->best) { g->best = g->lvl; g->save = 1; } }
         return;
     }
     g->mode_t -= dt; g->safe_t -= dt; g->fizzle -= dt; g->slow_t -= dt; g->ease_t -= dt; g->rest_t -= dt; g->bub_t -= dt; g->burst_t -= dt; g->msg_t -= dt;
