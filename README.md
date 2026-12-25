@@ -22,23 +22,62 @@ Screenshots come from the game's own drawing code, run on a PC.
 
 ## How to play
 
-1. **Pick your city** and let the music play for a few seconds. Something is wrong with this record.
-2. **Spin the record!** Turn the wheel either way to pull the demon out. The bar on the left shows how far you've got, with the demon's face on top. Stop and it sinks back in fast. Go too fast and the record cracks, and you lose.
-3. **When the demon turns pink and growls, press Centre.** Your finger draws an occult symbol in the air and the demon jumps up the bar. For a few seconds after that it sinks much slower, and the bar turns icy blue. Miss your chance and it drops back and hurts you.
-4. **When its fingers wiggle, block the claw.** Press Previous for the claw on the left of the screen, Next for the one on the right. Block it and the demon swears at you and comes up a bit more. Miss, or pick the wrong side, and you lose a heart and some progress. The higher it climbs, the more it attacks.
-5. **When the record turns red, stop turning.** Keep going and you take damage. Once the demon is more than halfway out it gets desperate and does this a lot more.
-6. **Hang on in the pink zone.** The city gets darker as the demon comes out, and in the last stretch the bar turns pink and the claws come fastest.
-7. **BANISH IT!** The city goes black. Turn the wheel to find the red symbol that exactly matches the white one, then press Centre before time runs out. A wrong pick costs you two hearts.
-8. **Take the next haunted record.** Each one is a little harder than the last.
+<table>
+<tr>
+<td><b>1. Pick your city</b> and let the music play for a few seconds. Something is wrong with this record.</td>
+<td align="right" width="200"><img src="docs/screenshots/city.png" width="180" alt="Picking a city"></td>
+</tr>
+<tr>
+<td><b>2. Spin the record!</b> Turn the wheel either way to pull the demon out. The bar on the left shows how far you've got, with the demon's face on top. Stop and it sinks back in fast. Go too fast and the record cracks, and you lose.</td>
+<td align="right" width="200"><img src="docs/screenshots/spin.png" width="180" alt="The demon starting to come out"></td>
+</tr>
+<tr>
+<td><b>3. When the demon turns pink and growls, press Centre.</b> Your finger draws an occult symbol in the air and the demon jumps up the bar. For a few seconds after that it sinks much slower, and the bar turns icy blue. Miss your chance and it drops back and hurts you.</td>
+<td align="right" width="200"><img src="docs/screenshots/pink.png" width="180" alt="A pink demon and the words Press Centre"></td>
+</tr>
+<tr>
+<td><b>4. When its fingers wiggle, block the claw.</b> Press Previous for the claw on the left of the screen, Next for the one on the right. Block it and the demon swears at you and comes up a bit more. Miss, or pick the wrong side, and you lose a heart and some progress. The higher it climbs, the more it attacks.</td>
+<td align="right" width="200"><img src="docs/screenshots/claw.png" width="180" alt="Wiggling fingers and the words Press right"></td>
+</tr>
+<tr>
+<td><b>5. When the record turns red, stop turning.</b> Keep going and you take damage. Once the demon is more than halfway out it gets desperate and does this a lot more.</td>
+<td align="right" width="200"><img src="docs/screenshots/stop.png" width="180" alt="A red record and the words Stop turning"></td>
+</tr>
+<tr>
+<td><b>6. Hang on in the pink zone.</b> The city gets darker as the demon comes out, and in the last stretch the bar turns pink and the claws come fastest.</td>
+<td align="right" width="200"><img src="docs/screenshots/zone.png" width="180" alt="A pink bar with the demon nearly out"></td>
+</tr>
+<tr>
+<td><b>7. BANISH IT!</b> The city goes black. Turn the wheel to find the red symbol that exactly matches the white one, then press Centre before time runs out. A wrong pick costs you two hearts.</td>
+<td align="right" width="200"><img src="docs/screenshots/match.png" width="180" alt="Matching the white symbol"></td>
+</tr>
+<tr>
+<td><b>8. Take the next haunted record.</b> Each one is a little harder than the last.</td>
+<td align="right" width="200"><img src="docs/screenshots/next.png" width="180" alt="Exorcised, with a heart back"></td>
+</tr>
+</table>
 
-**Hearts:** you have five, and they carry over from record to record. Each demon you banish gives one back.
+<table>
+<tr>
+<td><b>Hearts:</b> you have five, and they carry over from record to record. Each demon you banish gives one back. Lose them all, or crack the record, and it's game over.</td>
+<td align="right" width="200"><img src="docs/screenshots/gameover.png" width="180" alt="Game over"></td>
+</tr>
+</table>
 
 **Combos:** the CRACK meter shows how fast you're spinning. Green is safe. Ride near the top of the green and the demon comes up faster, and staying there builds a combo. Getting hit ends it. A bigger combo also makes each symbol count for more.
 
 ### Between records
 
-- **Crate dig:** one record in the crate is haunted. Turn the wheel to flip through and press Centre to grab. The lights on the stand turn red when you're close, and the haunted cover shows its real face for a moment while it flips. The wrong record costs a heart.
-- **Scratch solo:** copy the scratch. Watch the record scratch itself, then do the same moves in the same order. A right arrow is clockwise, a left arrow is the other way. There are four rounds and they get faster. Then go nuts for the last few seconds, when hype counts double. Fill the hype meter and you get a heart back.
+<table>
+<tr>
+<td><b>Crate dig:</b> one record in the crate is haunted. Turn the wheel to flip through and press Centre to grab. The lights on the stand turn red when you're close, and the haunted cover shows its real face for a moment while it flips. The wrong record costs a heart.</td>
+<td align="right" width="200"><img src="docs/screenshots/crate.png" width="180" alt="Flipping through the crate"></td>
+</tr>
+<tr>
+<td><b>Scratch solo:</b> copy the scratch. Watch the record scratch itself, then do the same moves in the same order. A right arrow is clockwise, a left arrow is the other way. There are four rounds and they get faster. Then go nuts for the last few seconds, when hype counts double. Fill the hype meter and you get a heart back.</td>
+<td align="right" width="200"><img src="docs/screenshots/solo.png" width="180" alt="Copying the arrows"></td>
+</tr>
+</table>
 
 They take turns, starting with the crate.
 
@@ -58,10 +97,6 @@ On the start screen you can pick sound on, effects only or no sound. Difficulty 
 ## Music
 
 Each city has its own song. It keeps playing whatever you do, and turning the wheel scratches over top of it. The scratch solo has its own beat, which does follow the wheel, over steady drums. The songs are in `songs/`, and their loop points are in `gen/songs.h`.
-
-## Status
-
-The latest version is tested in an emulator and by a bot.
 
 ## Build
 
