@@ -36,19 +36,3 @@ a_stamp:
 .globl a_pmax
 a_pmax:
 .incbin "gen/pmax.bin"
-.balign 16
-.globl a_fbig
-a_fbig:
-.incbin "gen/fbig.bin"
-.balign 16
-.globl a_fbig_t
-a_fbig_t:
-.incbin "gen/fbig_t.bin"
-.balign 16
-.globl a_fsm
-a_fsm:
-.incbin "gen/fsm.bin"
-.balign 16
-.globl a_fsm_t
-a_fsm_t:
-.incbin "gen/fsm_t.bin"

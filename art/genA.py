@@ -94,15 +94,6 @@ pmax=np.zeros(W,'<i4')
 for x in range(W):
     ys=np.where((r[:,x]<.27)&ok[:,x])[0]; pmax[x]=ys.max() if len(ys) else 221
 blob('pmax',pmax); hdr.append(f'enum {{ PORTAL_X={CX},PORTAL_Y={int(pmax.max())} }};')
-# ---- fonts
-def fnt(name,file,sz):
-    f=ImageFont.truetype(file,sz*4); a,d=f.getmetrics(); h=(a+d)//4+2; off=0; tab=[]; px=[]
-    for c in range(32,127):
-        l,t,rr,b=f.getbbox(chr(c)); pad=2; w=max(1,int((max(rr,f.getlength(chr(c)))+3)//4)+2*pad)
-        im=Image.new('L',(w*4,h*4)); ImageDraw.Draw(im).text((pad*4,4),chr(c),font=f,fill=255); q=np.asarray(im.resize((w,h),Image.BOX)).T[:,::-1]
-        tab+= [off,w,round(f.getlength(chr(c))*64/4)]; px.append(q.tobytes()); off+=w*h
-    open(f'../gen/{name}.bin','wb').write(b''.join(px)); blobs.append(name); blob(name+'_t',np.array(tab,'<i4')); hdr.append(f'enum {{ {name}_H={h} }};')
-fnt('fbig','shrikhand-latin-400-normal.woff',34); fnt('fsm','barlow-condensed-latin-700-normal.woff',17)
 open('../gen/assets.h','w').write('\n'.join(hdr)+'\n'+''.join(f'extern const unsigned char a_{b}[];\n' for b in blobs))
 open('../gen/assets.S','w').write('.section .note.GNU-stack,"",%progbits\n.section .rodata\n'+''.join(f'.balign 16\n.globl a_{b}\na_{b}:\n.incbin "gen/{b}.bin"\n' for b in blobs))
 

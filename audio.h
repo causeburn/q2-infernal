@@ -4,7 +4,10 @@
 int audio_open(const char *device, const char *volume, int buffer_ms); /* real buffer ms, 0 on failure */
 void audio_close(void);
 void audio_wheel(int units);   /* + is anticlockwise: backwards */
-void audio_scratch(int on);     /* 0: the wheel turns no record, as on the matching screen */
+void audio_scene(int s);       /* 0 the song, and scratches from the wheel; 1 the song alone; 2 the solo: the beat on
+                                * the record, moved by the wheel, and a crowd; 3 the song turned down; 4 a solo on hold */
+void audio_crowd(int v);       /* how loud the crowd is in a solo, 0..256 */
+void audio_fx2(int id);        /* an effect that plays under another */
 void audio_motor(int speed);   /* the record's own turning, 1/1024 of normal */
 void audio_tempo(int speed);   /* the song's, whatever the hand does */
 void audio_fx(int id);

@@ -125,11 +125,12 @@ int main(int argc, char **argv)
         if (!g.sound_ok) { static short waste[4410 * 2]; int n = (int)(dt * 44100); audio_mix(waste, n > 4410 ? 4410 : n); }
         g.song_pos = audio_song_pos();
         game_tick(&g, (float)dt, w);
-        audio_motor(g.motor); audio_tempo(g.tempo); audio_scratch(!g.paused && g.state != ST_CITY && g.state != ST_MATCH && g.state < ST_FINISH); audio_mode(g.sound);
+        audio_motor(g.motor); audio_tempo(g.tempo); audio_scene(game_audio(&g)); audio_crowd(g.won ? 256 : 40 + (int)(g.hype * 190)); audio_mode(g.sound);
         if (g.song_changed) { g.song_changed = 0; song_want(g.song); }
         if (g.rewind) { g.rewind = 0; audio_rewind(); }
         if (g.save) { g.save = 0; settings(&g, 1); }
         if (g.snd) { audio_fx(g.snd); g.snd = 0; }
+        if (g.snd2) { audio_fx2(g.snd2); g.snd2 = 0; }
         if (g.delay_changed) {
             g.delay_changed = 0; audio_close();
             g.delay_ms = audio_open(dev, vol, delay_ms[g.delay]); g.sound_ok = g.delay_ms > 0;

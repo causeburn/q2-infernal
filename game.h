@@ -2,11 +2,12 @@
 #ifndef GAME_H
 #define GAME_H
 #include <stdint.h>
-enum { SW=375, SH=320, KEY_RETURN=170, KEY_CENTRE=218, KEY_NEXT=163, KEY_PREV=165, HEARTS=8, DEMON=10 };
+enum { SW=375, SH=320, KEY_RETURN=170, KEY_CENTRE=218, KEY_NEXT=163, KEY_PREV=165, HEARTS=5, DEMON=10, HYPE=23 };
 typedef uint32_t u32;
-enum { ST_TITLE, ST_CITY, ST_INTRO, ST_PLAY, ST_BANISH, ST_MATCH, ST_FINISH, ST_WIN, ST_HURT, ST_CRACK };
+enum { ST_TITLE, ST_CITY, ST_INTRO, ST_PLAY, ST_BANISH, ST_MATCH, ST_FINISH, ST_WIN, ST_HURT, ST_CRACK, ST_SOLO, ST_DIG };   /* the last two: the games between records */
 enum { M_PULL, M_PINK, M_CAST, M_WARN, M_RED };   /* what the demon is up to */
-enum { SND_GROWL=1, SND_CAST, SND_HIT, SND_HURT, SND_WARN, SND_CRACK, SND_WIN, SND_SCREAM, SND_TICK, SND_TOCK, SND_BANISH };
+enum { SND_GROWL=1, SND_CAST, SND_HIT, SND_HURT, SND_WARN, SND_CRACK, SND_WIN, SND_SCREAM, SND_TICK, SND_TOCK, SND_BANISH,
+    SND_FLIP, SND_GRAB, SND_MURMUR, SND_ROAR };
 typedef struct {
     int state, mode, paused, row, wheel_row;
     float t, clock, end_t, mode_t;
@@ -20,20 +21,30 @@ typedef struct {
     float flash, swipe, shake, hand, hand_d, lift;
     u32 flash_c, seed;
     int level;                        /* 0 easy 1 normal 2 hard */
-    int lvl, best, city, choice, who, menu, told;  /* choice: 0 random, 1..4; menu: the end screen's row */
+    int lvl, best, city, choice, who, menu;  /* choice: 0 random, 1..4; menu: the end screen's row */
     int sound;                        /* 0 on, 1 effects only, 2 none */
+    int hearts0, gained;              /* hearts as this record began; the last banishing gave one */
+    int combo, mood, desperate_red;   /* mood: 0 itself, 1 pleased, 2 furious */
+    float zone_t, mood_t, lock0, slip; /* time spent near the limit; the lock before this one; a lock just broke */
+    float left, hype, over;           /* the games between records: seconds left, 0..1, seconds since it ended (< 0: not yet) */
+    float travel; int dir;            /* the solo: how far this stroke has gone, and which way */
+    int haunted, at, won;             /* the dig: the record to find, the one in front */
+    float place, sorry;               /* the dig: at, on its way; a wrong grab */
+    int order2[32];
     float run_t, dim, settle;         /* seconds in this level; the lights; since the city choice moved */
     int song, song_pos;               /* the one asked for; its place, from the platform */
     int song_changed, rewind, save;   /* outputs */
     int delay, delay_ms;              /* sound delay choice, real buffer */
     int fps10, draw_ms10, sound_ok;
-    int snd, motor, tempo, delay_changed;    /* outputs, taken by the platform; motor, tempo: 1/1024 of normal */
-    int hits, misses, burns, wrong, lates;          /* for the checks */
+    int snd, snd2, motor, tempo, delay_changed;    /* outputs, taken by the platform; motor, tempo: 1/1024 of normal */
+    int hits, misses, burns, wrong, lates, slips, digs, solos;   /* for the checks */
 } Game;
 extern const int delay_ms[4];
 void game_init(Game *, u32 seed);
 void game_key(Game *, int code, int down);
 /* wheel: units turned since the last frame, + anticlockwise */
 void game_tick(Game *, float dt, int wheel);
+/* what the sound should be: 0 the song and scratches, 1 the song alone, 2 a solo, 3 the record shop, 4 a solo on hold */
+int game_audio(const Game *);
 void game_draw(const Game *, u32 *buf, int pos);
 #endif

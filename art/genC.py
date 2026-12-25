@@ -1,7 +1,6 @@
-"""Cities, demons, hand, title, and everything that moves behind the deck."""
+"""Cities and everything that moves behind the deck."""
 import m, numpy as np, math, pickle
 import anim1; from anim1 import *
-import hand7, demons, start3
 from concurrent.futures import ProcessPoolExecutor as P
 def small(im): return np.asarray(im.resize((W,H),Image.BOX)).astype(np.float32)
 def spr1(f):
@@ -19,7 +18,7 @@ def scene(i,moving=True):
 def lum(a): return a.max(2)
 def city_job(i):
     a,rec=scene(i); B=[(f'bg{i}',u32(panel(a)))]; Hd=[]
-    t=np.asarray(Image.fromarray(np.clip(a[0:181,20:355],0,255).astype('u1')).resize((67,38),Image.LANCZOS)); B.append((f'thumb{i}',u32(panel(t))))
+    t=np.asarray(Image.fromarray(np.clip(a[0:181,20:355],0,255).astype('u1')).resize((67,42),Image.LANCZOS)); B.append((f'thumb{i}',u32(panel(t))))
     if i==1:
         im=Image.new('L',(W*4,H*4),255); D=ImageDraw.Draw(im); q=lambda v:[(x*4,y*4) for x,y in v]; D.polygon(q([(133,150),(160,129),(214,129),(241,150),(241,200),(133,200)]),fill=0); D.rectangle((0,158*4,W*4,H*4),fill=0)
         for x in(122,252): D.rectangle(((x-9)*4,131*4,(x+9)*4,H*4),fill=0)
@@ -30,20 +29,6 @@ def city_job(i):
     if i==2:
         r=random.Random(5); ok=[q for q in rec if q[1]<128 and -1<q[0]<368 and a[int(q[1]+q[3]/2),int(q[0]+q[2]/2)].max()>95]; pk=r.sample(ok,18)
         Hd.append('static const short flick[18][4] = {'+', '.join('{%d, %d, %d, %d}'%(int(x),int(y),math.ceil(w+.4),math.ceil(h+.4)) for x,y,w,h in pk)+'};')
-    return B,Hd
-def demon_job(i):
-    g,al=spr1(demons.DEM[i][1]); B,Hd=spr(f'demon{i}',g,al)
-    ext=np.array([np.abs(np.where(al[y]>40)[0]-CX).max() if (al[y]>40).any() else 0 for y in range(H)],float); em=np.array([ext[max(0,y-9):y+10].max() for y in range(H)]); em=np.convolve(np.pad(em,8,mode='edge'),np.ones(17)/17,'valid'); B.append((f'ext{i}',np.maximum(em,10).astype('<i4'))); return B,Hd
-def hand_job(_):
-    g,al=spr1(lambda sc:hand7.rest(sc,20,-16)); g[318:]=0; al[318:]=0; B,Hd=spr('hand',g,al); Hd.append('enum { HAND_DX=20,HAND_DY=-16 };'); return B,Hd
-def point_job(_):
-    g,al=spr1(lambda sc:hand7.draw(sc,240,2)); B,Hd=spr('point',g,al); Hd.append('enum { TIP_X=240,TIP_Y=6 };'); return B,Hd
-def title_job(_):
-    im=Image.open('title_art.png'); w,h=im.size; cw=h*W/H; cx=w*.5045; a=np.asarray(im.crop((int(cx-cw/2),0,int(cx+cw/2),h)).resize((W,H),Image.LANCZOS)).astype('f4')
-    k=(np.clip((np.arange(H)-268)/30,0,1)*.8)[:,None,None]; a=a*(1-k)+np.array([6,3,12])*k; B=[('title',u32(panel(a)))]; Hd=[]
-    s=open('start3.py').read(); s=s[s.index("def start_s(k):"):s.index("if __name__")]; s=s.replace(s[s.index("    im=Image.open"):s.index("    sc=Scr()")],"").replace(s[s.index("sc.im.paste"):s.index("\n",s.index("sc.im.paste"))],"").replace("sc=Scr(); ","").replace("def start_s(k):","def pill(sc,k):").replace("return sc.done()","return"); s='\n'.join(l for l in s.split('\n') if 'sc.paint(np.clip((YY-268)' not in l or True).replace("sc.paint(np.clip((YY-268)/30,0,1)*.8,(6,3,12)); ","")
-    s=s.replace("    sc=Scr(); \n","\n"); g=dict(vars(start3)); exec(s,g)
-    for k in range(3): b,hd=spr(f'pill{k}',*spr1(lambda sc:g['pill'](sc,k))); B+=b; Hd+=hd
     return B,Hd
 def whale_job(_):
     g,al=spr1(whale); return spr('whale',g,al)
@@ -74,7 +59,7 @@ def misc_job(_):
     return B,['enum { DANCE_W=58, DANCE_N=74, BIRD_W=50, BIRD_N=40, KJ_W=190, KJ_N=134 };']
 def go(a): return a[0](a[1])
 if __name__=='__main__':
-    J=[(city_job,i) for i in range(4)]+[(demon_job,i) for i in range(4)]+[(hand_job,0),(point_job,0),(title_job,0),(whale_job,0),(misc_job,0)]+[(kaiju_job,k) for k in range(12)]
+    J=[(city_job,i) for i in range(4)]+[(whale_job,0),(misc_job,0)]+[(kaiju_job,k) for k in range(12)]
     with P(4) as p: R=list(p.map(go,J))
     blobs=[]; hdr=[]; kj=[]
     for B,Hd in R:
