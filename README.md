@@ -77,4 +77,4 @@ The result is `dist/q2-infernal.zip`. The artwork is already generated in `gen/`
 
 ## Licence
 
-The code is GPL-3.0, see [LICENSE.txt](LICENSE.txt). The songs, `art/success.wav` and `art/death.mp3` are included with permission and aren't covered by that licence. [minimp3](https://github.com/lieff/minimp3) is CC0. The Shrikhand and Barlow Condensed fonts are under the SIL Open Font License, see [licenses](licenses).
+The code is GPL-3.0, see [LICENSE.txt](LICENSE.txt). The songs, `art/success.wav`, `art/death.mp3` and `art/gameover.png` are included with permission and aren't covered by that licence. [minimp3](https://github.com/lieff/minimp3) is CC0. The Shrikhand and Barlow Condensed fonts are under the SIL Open Font License, see [licenses](licenses).
