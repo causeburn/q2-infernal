@@ -1,6 +1,7 @@
 #include "game.h"
 #include "audio.h"
 #include "song.h"
+#include "gen/assets5.h"
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -26,9 +27,9 @@ int main(int c,char**v){
  for(int dir=-1;dir<2;dir+=2){double acc=0;int n=0,at=0;for(int k=0;n<T;k++){acc+=T/200.;(void)acc;static double u;u+=200/1.8*245/44100;int w=(int)u;u-=w;audio_wheel(w*dir);audio_mix(p,245);if(k==60)at=audio_pos();if(k>60)for(int i=0;i<245&&n<T;i++)rec[n++]=p[2*i];}
   double best=0,wrong=0;int off=0;for(int o=-600;o<=600;o+=3){double xy=0,xx=0,yy=0;for(int i=0;i<20000;i+=2){int q=((at+dir*i+o)%T+T)%T;double x=rec[i],y=lp[q];xy+=x*y;xx+=x*x;yy+=y*y;}double r=xy/sqrt(xx*yy+1);if(r>wrong)wrong=r;}for(int o=-600;o<=600;o+=3){double xy=0,xx=0,yy=0;for(int i=0;i<20000;i+=2){int q=((at-dir*i+o)%T+T)%T;double x=rec[i],y=lp[q];xy+=x*y;xx+=x*x;yy+=y*y;}double r=xy/sqrt(xx*yy+1);if(r>best){best=r;off=o;}}
   printf(", hand %s: like the beat %s %.2f, the other way %.2f",dir<0?"clockwise":"back",dir<0?"forwards":"backwards",best,wrong);(void)off;}
- audio_wheel(0);rms(.5);audio_crowd(256);rms(1);printf(", crowd %d",rms(2));audio_fx2(SND_ROAR);printf(", roar %d\n",rms(1.5));
+ audio_wheel(0);rms(.5);audio_motor(0);rms(1);audio_drums(1);rms(.3);printf(", drums %d",rms(3.6));audio_drums(2);printf(" nuts %d",rms(3.6));audio_drums(0);rms(.5);printf(" off %d",rms(1));audio_scene(5);rms(.5);{int p0=audio_pos();for(int k=0;k<60;k++){audio_wheel(5);rms(1/60.);}printf(", watching: wheel moves it %d",audio_pos()-p0);audio_motor(4000);rms(.5);p0=audio_pos();rms(.5);printf(" itself %d",audio_pos()-p0);audio_motor(-4000);rms(.5);p0=audio_pos();rms(.5);printf(" back %d",audio_pos()-p0);audio_motor(0);rms(1);}audio_scene(2);rms(.5);audio_crowd(256);rms(1);printf(", crowd %d",rms(2));audio_fx2(SND_ROAR);printf(", roar %d\n",rms(1.5));
  FILE*fs=fopen("solo.raw","wb");for(int k=0;k<1440;k++){double t=k/180.,v=t<1.5?0:t<4?330*sin(t*22):t<5?160:t<6?-200:380*sin(t*30);static double u;audio_motor(v==0?1024:0);u-=v/180;int w=(int)u;u-=w;audio_wheel(w);audio_crowd(40+(int)(t*24));if(k==1200)audio_fx2(SND_ROAR);audio_mix(p,245);fwrite(p,4,245,fs);}fclose(fs);
- audio_motor(1024);audio_scene(4);rms(1);printf("on hold %d",rms(1));audio_scene(3);rms(1);int lo=rms(4);for(int i=SND_FLIP;i<=SND_ROAR;i++){audio_fx(i);printf(", fx%d %d",i,rms(.2));rms(2.5);}audio_scene(0);rms(1);printf(", shop %d, back in the fight %d\n",lo,rms(4));}
+ audio_motor(1024);audio_scene(4);rms(1);printf("on hold %d",rms(1));audio_scene(3);rms(1);int lo=rms(4);for(int i=SND_FLIP;i<=SND_BLOCK+HAS_SUCCESS;i++){audio_fx(i);printf(", fx%d %d",i,rms(.2));rms(2.5);}audio_scene(0);rms(1);printf(", shop %d, back in the fight %d\n",lo,rms(4));}
  song_quit();
  Game g;game_init(&g,3);game_key(&g,KEY_CENTRE,1);g.choice=1;game_key(&g,KEY_CENTRE,1);
  for(int i=0;i<500;i++)game_tick(&g,1/60.f,4); printf("state %d spin5=%d\n",g.state,g.state==ST_PLAY);

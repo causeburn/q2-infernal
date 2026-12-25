@@ -9,19 +9,25 @@
 #include "gen/songs.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 const int delay_ms[4] = {6, 12, 23, 46};
 static const char *const LEVEL[3] = {"Easy", "Normal", "Hard"}, *const SOUND[3] = {"On", "Effects only", "None"};
 static const char *const CITY[5] = {"Surprise me", "Neon Alley", "City Hall", "Sunset Rooftop", "Riverfront"};
 /* by difficulty: seconds the demon stays pink, seconds of warning before red, slide back a second */
-static const float PINK_T[3] = {1.5f, 1.15f, .8f}, WARN_T[3] = {.85f, .7f, .55f}, SLIDE[3] = {.028f, .05f, .062f};
+static const float PINK_T[3] = {1.5f, 1.15f, .8f}, WARN_T[3] = {.85f, .7f, .55f}, SLIDE[3] = {.07f, .1f, .12f};
 static const float PULL[3] = {.000125f, .000101f, .000092f}, GAP[3] = {1.2f, 1.f, .8f};
+/* how long the claws wiggle; how long it sinks slowly after a hit */
+static const float CLAW_T[3] = {1.3f, 1.f, .78f}, SLOW_T[3] = {5, 4, 3};
+#define OUT_CLAW .32f                    /* its hands are over the edge from here */
+#define FREE .95f                        /* all the way out */
+#define BEAT .45f                        /* of the solo's drums */
 #define HIDDEN -.55f                     /* out: nothing shows above the hole */
 enum { STEP = 24 };                      /* wheel units to the next symbol */
 enum { SAFE_SPEED = 280, NEAR = 205, STILL = 35, COMBO = 5 };   /* wheel units a second; a turn is 200 */
 #define DRAW_T .6f                       /* the finger's time over the symbol */
 #define TRAIL_T 1.3f                     /* each bit of trail fades over this */
-#define SOLO_T 20.f
+enum { NUTS = 12 };                      /* beats of anything goes */
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float rnd(Game *g, float a, float b)
 {
@@ -30,7 +36,8 @@ static float rnd(Game *g, float a, float b)
 }
 static void flash(Game *g, u32 c) { g->flash = 1; g->flash_c = c; }
 static void hurt(Game *g, int n);
-static void expose_at(Game *g, float from) { g->expose = clampf(from + rnd(g, .085f, .11f), 0, .97f); }
+static void block(Game *g, int s);
+static void expose_at(Game *g, float from) { g->expose = clampf(from + rnd(g, .085f, .11f), 0, .93f); }
 /* Each level is a little harder than the last, down to a floor. */
 static float harder(const Game *g, float v, float each, float least)
 {
@@ -47,17 +54,43 @@ static void start(Game *g, int lvl, int hearts)
     if (g->choice) g->city = g->choice - 1;
     else { int old = g->city; do g->city = (int)rnd(g, 0, 3.99f); while (g->city == old); }
     song(g, g->city);
-    g->state = ST_INTRO; g->mode = M_PULL; g->t = g->lock = g->tension = g->end_t = g->run_t = g->dim = 0; g->out = HIDDEN;
-    g->you = g->hearts0 = hearts; g->gained = 0; g->demon = DEMON; g->combo = 0; g->zone_t = g->mood_t = g->lock0 = g->slip = 0; g->mood = 0; g->swipe = 0; g->cast = -1; g->safe_t = g->fizzle = 0; g->sym = (int)rnd(g, 0, 2.99f);
+    g->state = ST_INTRO; g->mode = M_PULL; g->t = g->tension = g->end_t = g->run_t = g->dim = 0; g->out = HIDDEN;
+    g->you = g->hearts0 = hearts; g->gained = 0; g->demon = DEMON; g->combo = 0; g->zone_t = g->mood_t = 0; g->mood = 0; g->swipe = 0; g->cast = -1; g->safe_t = g->fizzle = 0; g->sym = (int)rnd(g, 0, 2.99f);
     g->hits = g->misses = g->burns = 0; g->menu = 0; g->wheel_acc = 0;
+    g->slow_t = g->ease_t = g->rest_t = g->claw_p = g->bub_t = g->burst_t = g->msg_t = g->dark = 0; g->claw = g->chain = g->chained = g->last = 0; g->claw_t = 1.5f;
     g->attack_t = rnd(g, 7, 10); g->mist = 0; g->set = -1; expose_at(g, 0);
+}
+/* The solo, a part at a time; each begins on a beat. */
+static int moves(const Game *g, int round)
+{
+    static const int N[ROUNDS] = {4, 4, 5, 6};
+    int n = N[round] + (g->lvl >= 5) + (g->lvl >= 9);
+    return n > MOVES ? MOVES : n;
+}
+static void part(Game *g, int ph, int beat)
+{
+    g->ph = ph; g->b0 = beat; g->travel = 0; g->dir = 0;
+    if (ph == SO_WATCH) {
+        float at = 0;
+        g->n = moves(g, g->round); g->got = 0;
+        for (int i = 0; i < g->n; i++) {                    /* never three the same way running; quicker every round */
+            int d = rnd(g, 0, 1) < .5f ? -1 : 1;
+            if (i > 1 && g->pat[i - 1] == g->pat[i - 2]) d = -g->pat[i - 1];
+            else if (i == g->n - 1 && i > 2 && rnd(g, 0, 1) < .6f) d = -g->pat[i - 1];
+            g->pat[i] = d; g->res[i] = 0; g->at_b[i] = at; at += g->round + (i & 1) >= (g->lvl >= 5 ? 1 : 2) ? .5f : 1;
+        }
+    }
+    if (ph == SO_TURN) { static const float K[3] = {1.25f, 1, .85f}; g->limit = harder(g, ((float)g->n * .62f + .9f) * K[g->level], .97f, .75f); }
+    if (ph == SO_NUTS) g->left = NUTS * BEAT;
 }
 /* Between records: a crate to dig through before the even ones, a scratch solo before the odd. */
 static void between(Game *g)
 {
     g->lvl++; g->hearts0 = g->you; g->over = -1; g->run_t = g->dim = 0; g->flash = g->swipe = g->shake = 0; g->cast = -1; g->wheel_acc = 0; g->won = 0; g->end_t = 0;
     if (g->lvl & 1) {
-        g->state = ST_SOLO; g->solos++; g->left = SOLO_T; g->hype = g->travel = 0; g->dir = 0;
+        g->state = ST_SOLO; g->solos++; g->left = NUTS * BEAT; g->hype = g->cheer = 0; g->round = g->total = 0; g->drums = 0;
+        for (int i = 0; i < ROUNDS; i++) g->total += moves(g, i);
+        g->ph = SO_INTRO; g->b0 = 0; g->n = 0;
         return;
     }
     g->state = ST_DIG; g->digs++; g->left = harder(g, 15, .94f, .6f); g->at = 0; g->place = 0; g->sorry = 0; g->idle = 9;
@@ -104,7 +137,7 @@ void game_key(Game *g, int code, int down)
         if (g->state == ST_CITY && !g->paused) { title(g); return; }
         g->paused = !g->paused; g->row = 0; g->wheel_row = 0; return;
     }
-    if ((code == KEY_NEXT || code == KEY_PREV) && down) { side(g, code == KEY_NEXT ? 1 : -1); return; }
+    if ((code == KEY_NEXT || code == KEY_PREV) && down) { if (g->state == ST_PLAY && !g->paused) block(g, code == KEY_NEXT); else side(g, code == KEY_NEXT ? 1 : -1); return; }
     if (code != KEY_CENTRE || !down) return;
     if (!g->paused) {
         if (g->state == ST_TITLE) { g->state = ST_CITY; g->settle = 0; g->wheel_acc = 0; }
@@ -131,6 +164,25 @@ void game_key(Game *g, int code, int down)
     else if (g->row == 4) { g->paused = 0; start(g, g->state < ST_INTRO ? 1 : g->lvl, g->state < ST_INTRO || g->state == ST_HURT || g->state == ST_CRACK ? HEARTS : g->hearts0); }
     else title(g);
 }
+static void hurt(Game *g, int n);
+static void banish(Game *g) { g->state = ST_BANISH; g->end_t = 0; g->last = 0; g->claw = 0; g->bub_t = 0; g->snd = SND_BANISH; g->mood = 2; g->mood_t = 9; }
+static float claw_gap(Game *g)                              /* the higher it is, the more it swipes */
+{
+    float k = clampf((g->out - OUT_CLAW) / (1 - OUT_CLAW), 0, 1);
+    return harder(g, (6 - 3 * k) * GAP[g->level] * rnd(g, .85f, 1.15f), .97f, .7f) * (g->last ? .65f : 1);
+}
+static void missed_claw(Game *g) { g->claw = g->chain = g->chained = 0; g->claw_t = claw_gap(g); g->swiped++; hurt(g, 1); }
+/* left or right in a fight: knock that claw away. The wrong side is no defence at all. */
+static void block(Game *g, int s)
+{
+    if (g->claw != CLAW_UP) return;
+    if (s != g->claw_s) { missed_claw(g); return; }
+    g->blocks++; g->claw = CLAW_OFF; g->claw_p = g->chain ? .34f : .55f; g->burst_t = .28f; g->mood = 2; g->mood_t = 1.7f; g->shake = .5f; g->snd = SND_BLOCK; g->snd2 = SND_MURMUR;
+    g->bub_t = 1.6f; g->bub_s = s;
+    for (int i = 0; i < 3; i++) { int m, again; do { m = (int)rnd(g, 0, MARKS - .01f); again = 0; for (int j = 0; j < i; j++) again |= g->swear[j] == m; } while (again); g->swear[i] = m; }
+    if (g->chain) { g->chain--; g->claw_t = .02f; }
+    else { g->claw_t = claw_gap(g); if (g->chained && rnd(g, 0, 1) < .5f) g->attack_t = .3f; g->chained = 0; }
+}
 static int under(int pos) { long p = pos % TURN; if (p < 0) p += TURN; return (int)(p * 1024 / TURN) + NEEDLE; }
 static void deal(Game *g)
 {
@@ -155,21 +207,57 @@ static void recover(Game *g)
     if (g->demon * 2 < DEMON && rnd(g, 0, 1) < .4f) { g->attack_t = .25f; g->desperate_red++; }
     else if (g->attack_t < 1.5f) g->attack_t = 1.5f;
 }
-/* The crowd wants scratching: strokes back and forth count for more than spinning. */
+/* One stroke is one move: ten units or so one way. The same way again takes a pause, or a good deal more. Only the order counts, not the time. */
+static void stroke(Game *g, int wheel)
+{
+    if (!wheel) { if (g->idle > .08f) { g->travel = 0; g->dir = 0; } return; }
+    int way = wheel > 0 ? -1 : 1;
+    if (way != g->dir) { g->dir = way; g->travel = 0; }
+    g->travel += (float)abs(wheel);
+    if (g->travel < 10) return;
+    g->travel = -60; g->done_t[g->got] = g->run_t;
+    if (way == g->pat[g->got]) { g->res[g->got] = 1; g->right_moves++; g->hype = clampf(g->hype + .68f / (float)g->total, 0, 1); }
+    else { g->res[g->got] = 2; g->snd = SND_TOCK; }
+    g->got++;
+}
+static int missed(const Game *g) { int m = 0; for (int i = 0; i < g->n; i++) m += g->res[i] != 1; return m; }
 static void solo(Game *g, float dt, int wheel, int touch)
 {
     float speed = fabsf(g->vel);
-    g->run_t += dt; g->tempo = 1024; g->motor = touch ? 0 : 1024;
-    if (g->over >= 0) { if ((g->over += dt) > 3) start(g, g->lvl, g->you); return; }
-    if (wheel) {
-        int way = wheel > 0 ? 1 : -1;
-        if (way != g->dir) { if (g->travel > 10 && speed > 60) g->hype += .0095f; g->dir = way; g->travel = 0; }
-        g->travel += (float)(wheel * way);
+    int old = (int)(g->run_t / BEAT), beat = (int)((g->run_t += dt) / BEAT), fresh = beat != old;
+    float t = g->run_t - (float)g->b0 * BEAT;
+    g->tempo = 1024; g->motor = 0; g->drums = 1; g->cheer *= expf(-dt * 1.6f);
+    if (g->over >= 0) { g->motor = touch ? 0 : 1024; g->drums = 0; if ((g->over += dt) > 3) start(g, g->lvl, g->you); return; }
+    switch (g->ph) {
+    case SO_INTRO: g->motor = 1024; g->drums = 0; if (beat >= 4) part(g, SO_WATCH, beat); break;
+    case SO_WATCH: {
+        float q = t / BEAT, end = ceilf(g->at_b[g->n - 1] + 1);
+        for (int i = 0; i < g->n; i++) { float u = (q - g->at_b[i]) / .42f; if (u > 0 && u < 1) g->motor = (int)((float)g->pat[i] * 4300 * powf(sinf(3.1416f * u), .8f)); }
+        if (fresh && q >= (end < 4 ? 4 : end) - .1f) part(g, SO_TURN, beat);
+        break; }
+    case SO_TURN:
+        stroke(g, wheel);
+        if (g->got < g->n && t < g->limit) break;
+        for (int i = g->got; i < g->n; i++) { g->res[i] = 2; g->done_t[i] = g->run_t; }
+        if (!missed(g)) g->cheer = 1; else if (missed(g) == 1) g->cheer = .4f;
+        g->ph = SO_RESULT; g->sorry = 0;
+        break;
+    case SO_RESULT:
+        g->sorry += dt;
+        if (fresh && g->sorry > .75f) { if (++g->round < ROUNDS) part(g, SO_WATCH, beat); else part(g, SO_NUTS, beat); }
+        break;
+    default:                                                    /* strokes back and forth count for more than spinning, and all of it double */
+        g->motor = touch ? 0 : 1024; g->drums = 2;
+        if (wheel) {
+            int way = wheel > 0 ? -1 : 1;
+            if (way != g->dir) { if (g->travel > 10 && speed > 60) g->hype += .011f; g->dir = way; g->travel = 0; }
+            g->travel += (float)abs(wheel);
+        }
+        if (touch && speed > 60) g->hype += .02f * (speed > 320 ? 1 : speed / 320) * dt;
+        g->hype = clampf(g->hype, 0, 1); g->left -= dt;
+        if (g->hype >= 1) { g->won = 1; g->over = 0; g->gained = g->you < HEARTS; g->you += g->gained; g->snd2 = SND_ROAR; }
+        else if (g->left <= 0) { g->left = 0; g->over = 0; }
     }
-    g->hype += touch && speed > 60 ? .026f * (speed > 320 ? 1 : speed / 320) * dt : g->idle > .7f ? -.05f * dt : 0;
-    g->hype = clampf(g->hype, 0, 1); g->left -= dt;
-    if (g->hype >= 1) { g->won = 1; g->over = 0; g->gained = g->you < HEARTS; g->you += g->gained; g->snd2 = SND_ROAR; }
-    else if (g->left <= 0) { g->left = 0; g->over = 0; }
 }
 static void dig(Game *g, float dt, int wheel)
 {
@@ -192,7 +280,7 @@ static void dig(Game *g, float dt, int wheel)
     if (g->left < 4 && ceilf(g->left) != ceilf(before) && !g->snd) g->snd = SND_TOCK;
     if (g->left <= 0) { g->left = 0; g->lates++; g->over = 0; g->you--; g->sorry = 1.8f; g->snd = SND_HURT; if (g->you < 0) g->you = 0; }
 }
-int game_audio(const Game *g) { return g->state == ST_SOLO ? g->paused ? 4 : 2 : g->state == ST_DIG ? 3 : g->paused || g->state == ST_CITY || g->state == ST_MATCH || g->state >= ST_FINISH; }
+int game_audio(const Game *g) { return g->state == ST_SOLO ? g->paused ? 4 : g->over < 0 && g->ph < SO_TURN ? 5 : 2 : g->state == ST_DIG ? 3 : g->paused || g->state == ST_CITY || g->state == ST_MATCH || g->state >= ST_FINISH; }
 void game_tick(Game *g, float dt, int wheel)
 {
     g->clock += dt;
@@ -235,6 +323,12 @@ void game_tick(Game *g, float dt, int wheel)
     g->run_t += dt;
     float dark = g->state == ST_WIN || (g->state == ST_INTRO && g->end_t < intro_time(g) - 2) ? 0.f : 1.f;
     g->dim += (dark - g->dim) * (1 - expf(-dt * 2));
+    {   /* and out, a little with every hit, all the way for the banishing; its scream brings them back */
+        float life = (float)g->demon / DEMON, want = g->state == ST_FINISH ? g->end_t < DRAW_T + .15f : g->state == ST_BANISH || g->state == ST_MATCH ? 1 : g->state == ST_WIN || g->state == ST_INTRO ? 0 : .88f * (1 - powf(life, 1.6f));
+        g->dark += (want - g->dark) * (1 - expf(-dt * (g->state == ST_BANISH ? 9.f : 3.6f)));
+        if (want >= 1 && g->dark > .985f) g->dark = 1;
+        if (want <= 0 && g->dark < .01f) g->dark = 0;
+    }
     if (g->state == ST_INTRO) {          /* just the music, then something is wrong with it */
         float left = intro_time(g) - (g->end_t += dt), odd = clampf((2 - left) / 2, 0, 1);
         g->tempo = (int)(1024 * (1 - odd * (.12f + .16f * sinf(g->clock * 9) + .07f * sinf(g->clock * 23))));
@@ -247,7 +341,7 @@ void game_tick(Game *g, float dt, int wheel)
         g->wheel_acc -= wheel;
         if (g->wheel_acc > STEP) { g->wheel_acc = 0; g->menu = 1; }
         if (g->wheel_acc < -STEP) { g->wheel_acc = 0; g->menu = 0; }
-        g->end_t += dt; g->motor = g->tempo = g->state == ST_WIN ? 1024 : 0;
+        g->end_t += dt; g->motor = g->tempo = g->state == ST_WIN && (!HAS_SUCCESS || g->end_t > 4.2f) ? 1024 : 0;     /* the success sound has the room to itself */
         if (g->state == ST_CRACK) g->out = clampf(g->out - dt * .7f, 0, 1);
         return;
     }
@@ -275,49 +369,64 @@ void game_tick(Game *g, float dt, int wheel)
         g->end_t += dt; g->motor = g->tempo = 0;
         if (g->cast < 0) g->cast = -1;
         if (was < DRAW_T && g->end_t >= DRAW_T) { g->snd = SND_SCREAM; flash(g, 0xff1830); g->demon = 0; }
+        if (HAS_SUCCESS && was < DRAW_T + .5f && g->end_t >= DRAW_T + .5f) g->snd2 = SND_SUCCESS;
         if (g->end_t > DRAW_T) { g->shake = clampf(1.2f - g->mist, 0, 1); if (g->end_t > DRAW_T + .5f) g->mist += dt / 2.3f; }
-        if (g->mist >= 1) { g->state = ST_WIN; g->end_t = 0; g->mist = 1; g->snd = SND_WIN; g->menu = 0; g->wheel_acc = 0; g->gained = g->you < HEARTS; g->you += g->gained; if (g->lvl > g->best) { g->best = g->lvl; g->save = 1; } }
+        if (g->mist >= 1) { g->state = ST_WIN; g->end_t = 0; g->mist = 1; if (!HAS_SUCCESS) g->snd = SND_WIN; g->menu = 0; g->wheel_acc = 0; g->gained = g->you < HEARTS; g->you += g->gained; if (g->lvl > g->best) { g->best = g->lvl; g->save = 1; } }
         return;
     }
-    g->mode_t -= dt; g->safe_t -= dt; g->fizzle -= dt; g->slip -= dt;
+    g->mode_t -= dt; g->safe_t -= dt; g->fizzle -= dt; g->slow_t -= dt; g->ease_t -= dt; g->rest_t -= dt; g->bub_t -= dt; g->burst_t -= dt; g->msg_t -= dt;
     g->tempo = g->mode == M_RED || g->mode == M_WARN ? 420 : 1024;    /* the music sags as it attacks */
     g->motor = touch ? 0 : g->tempo;
     /* pull: either way counts, the same */
     float sink = harder(g, SLIDE[d], 1.04f, 0);
     if (sink > SLIDE[d] * 1.3f) sink = SLIDE[d] * 1.3f;
+    if (g->slow_t > 0) sink *= .25f;
+    float gentle = SLIDE[d] * (g->slow_t > 0 ? .15f : .25f);       /* when it makes you stop, and for a moment after */
     if (g->mode != M_RED && g->mode != M_CAST) {
         /* close to the limit it comes up faster, and staying there builds a combo; past it there is no more to gain */
         float pull = speed < NEAR ? speed : NEAR + ((speed > SAFE_SPEED ? SAFE_SPEED : speed) - NEAR) * 1.8f;
         if (speed > NEAR && touch && (g->zone_t += dt) > 1.6f) { g->zone_t = 0; if (g->combo < COMBO) g->combo++; }
-        g->out += pull * (1 + .12f * (float)g->combo) * harder(g, PULL[d], .97f, .85f) * dt;
-        if (g->mode == M_PULL && speed < 25) g->out -= sink * dt;
-    } else if (g->mode == M_RED) g->out -= sink * .4f * dt;                  /* gentler when it makes you stop */
-    g->out = clampf(g->out, g->lock, 1);
+        g->out += pull * (1 + .12f * (float)g->combo) * harder(g, PULL[d], .97f, .9f) * dt;
+        if (g->mode == M_PULL && speed < 25) g->out -= (g->ease_t > 0 ? gentle : sink) * dt;
+    } else if (g->mode == M_RED) g->out -= gentle * dt;
+    g->out = clampf(g->out, 0, 1);
+    if (g->last && g->out <= 0) { g->last = 0; g->demon = 2; g->msg_t = 1.8f; g->backs++; expose_at(g, 0); g->snd = SND_MURMUR; }
     if (speed > SAFE_SPEED) g->tension += (.35f + (speed - SAFE_SPEED) / 260) * dt;
     else g->tension -= .45f * dt;
     g->tension = clampf(g->tension, 0, 1);
     if (g->tension >= 1) { g->state = ST_CRACK; g->end_t = 0; g->menu = 0; g->wheel_acc = 0; g->snd = SND_CRACK; flash(g, 0xffffff); return; }
+    if (g->claw && (g->claw_p -= dt) <= (g->claw == CLAW_UP ? -.1f : 0)) { if (g->claw == CLAW_OFF) g->claw = CLAW_NONE; else { missed_claw(g); if (g->state != ST_PLAY) return; } }
     switch (g->mode) {
     case M_PULL:
+        if (g->last && g->out >= FREE && g->claw != CLAW_UP) { banish(g); break; }
+        if (g->chained && !g->claw && g->out < OUT_CLAW) g->chain = g->chained = 0;
+        if (g->claw) break;                                   /* one thing at a time */
+        if (g->out >= OUT_CLAW && (g->claw_t -= dt) <= 0 && (g->chained || g->out < g->expose || g->last || g->rest_t > 0)) {
+            if (!g->chained && g->lvl >= 3 && rnd(g, 0, 1) < clampf(.35f + .06f * (float)(g->lvl - 3), 0, .7f)) { g->chain = 1 + (g->lvl >= 5 && rnd(g, 0, 1) < .5f); g->claw_s = rnd(g, 0, 1) < .5f; g->chained = 1; }
+            else if (g->chained) g->claw_s = !g->claw_s;
+            else g->claw_s = rnd(g, 0, 1) < .5f;
+            g->claw = CLAW_UP; g->claw_p = harder(g, CLAW_T[d], .97f, .72f); g->snd = SND_CLAW;
+            break;
+        }
+        if (g->chained) break;
         g->attack_t -= dt;
-        if (g->out >= g->expose) { g->mode = M_PINK; g->mode_t = harder(g, PINK_T[d], .95f, .65f); g->snd = SND_GROWL; }
+        if (!g->last && g->out >= g->expose && g->rest_t <= 0) { g->mode = M_PINK; g->mode_t = harder(g, PINK_T[d], .95f, .65f); g->snd = SND_GROWL; }
         else if (g->attack_t <= 0) { g->mode = M_WARN; g->mode_t = harder(g, WARN_T[d], .97f, .85f); g->snd = SND_WARN; }
         break;
     case M_PINK:
         if (g->mode_t <= 0) {
-            g->misses++; g->mode = M_PULL; g->out = clampf(g->out - .05f, g->lock, 1);
-            if (g->lvl >= 3 && g->lock > g->lock0 && rnd(g, 0, 1) < .3f + .1f * (float)(g->lvl - 3)) {   /* the last hold gives */
-                g->lock = g->lock0; g->out = clampf(g->out - .07f, g->lock, 1); g->slip = 1.6f; g->slips++;
-            }
-            expose_at(g, g->out - .03f); hurt(g, 1); recover(g);
+            g->misses++; g->mode = M_PULL; g->out = clampf(g->out - .1f, 0, 1); g->rest_t = 1;
+            expose_at(g, g->out); hurt(g, 1); recover(g);
         }
         break;
     case M_CAST:
         if (g->mode_t <= 0) {
-            g->hits++; g->demon--; g->lock0 = g->lock; g->lock = g->out; g->mood = 2; g->mood_t = 1.7f; g->sym = (g->sym + 1) % 3; g->mode = M_PULL;
+            g->hits++; g->demon--; g->slow_t = harder(g, SLOW_T[d], .96f, 0); if (g->slow_t < 2) g->slow_t = 2;
+            g->rest_t = g->out > .84f ? rnd(g, 2.2f, 3.2f) : 0; g->mood = 2; g->mood_t = 1.7f; g->sym = (g->sym + 1) % 3; g->mode = M_PULL;
             g->shake = 1; flash(g, 0xff1830); g->snd = SND_HIT; expose_at(g, g->out);
             recover(g);
-            if (g->demon <= 0) { g->state = ST_BANISH; g->end_t = 0; g->demon = 1; g->snd = SND_BANISH; g->mood = 2; g->mood_t = 9; }
+            if (g->claw_t > 1) g->claw_t = 1;                       /* it hits right back */
+            if (g->demon <= 0) { g->last = 1; g->lasts++; g->slow_t = 0; g->claw_t = 1.6f; if (g->attack_t < 3) g->attack_t = 3; if (g->out >= FREE) banish(g); }
         }
         break;
     case M_WARN:
@@ -325,7 +434,7 @@ void game_tick(Game *g, float dt, int wheel)
         break;
     case M_RED:
         if (speed > STILL && touch && g->safe_t <= 0) { g->burns++; hurt(g, 1); }
-        if (g->mode_t <= 0) { g->mode = M_PULL; g->attack_t = harder(g, rnd(g, 8, 14) * GAP[d], .94f, .5f); if (g->demon * 2 < DEMON) { g->attack_t *= .5f; if (g->attack_t < 5) g->attack_t = 5; } }
+        if (g->mode_t <= 0) { g->mode = M_PULL; g->ease_t = .5f; g->attack_t = harder(g, rnd(g, 8, 14) * GAP[d] * (1.12f - .3f * g->out), .94f, .5f); if (g->demon * 2 < DEMON) { g->attack_t *= .5f; if (g->attack_t < 5.5f) g->attack_t = 5.5f; } }
         break;
     }
 }
@@ -422,19 +531,54 @@ static void record(const Game *g, u32 *b, const u32 *base, int pos)
         b[o] = c | 0xff000000;
     }
 }
+typedef struct { const unsigned char *px; short X, P, W, N; } Pic;
+#define A(i) {a_arm##i, arm##i##_X, arm##i##_P, arm##i##_W, arm##i##_N}
+#define ARM(i) {A(i##0), A(i##1), A(i##2), A(i##3), A(i##4), A(i##5), A(i##6), A(i##7)}
+static const Pic ARMS[4][2][WIG + 2] = {{ARM(00), ARM(01)}, {ARM(10), ARM(11)}, {ARM(20), ARM(21)}, {ARM(30), ARM(31)}};
+enum { DEM_P = 60, DEM_N = SH - DEM_P };
+/* All four channels of one picture over another; the demon is put together here whenever an arm moves. */
+static void lay(u32 *to, const unsigned char *px, int X, int P, int W, int N)
+{
+    const u32 *s = (const void *)px;
+    for (int i = 0; i < W; i++)
+        for (int j = 0; j < N; j++) {
+            u32 c = s[i * N + j]; int p = P + j - DEM_P;
+            if (!c || p < 0 || p >= DEM_N) continue;
+            u32 *q = to + (X + i) * DEM_N + p, d = *q; unsigned k = 256 - (c >> 24) - (c >> 31);
+            if (!d) { *q = c; continue; }
+            u32 rgb = adds(mul(d, k), c & 0xffffff) & 0xffffff, al = ((d >> 24) * k >> 8) + (c >> 24);
+            *q = (al > 255 ? 255 : al) << 24 | rgb;
+        }
+}
+static const u32 *whole(const Game *g, int md)
+{
+    static u32 px[SW * DEM_N]; static int have = -1;
+    int a[2] = {0, 0}, up = g->state == ST_PLAY;
+    if (up && g->claw == CLAW_UP) a[g->claw_s] = 1 + (int)(g->clock * 17) % WIG;
+    if (up && g->claw == CLAW_OFF) a[g->claw_s] = WIG + 1;
+    int key = ((g->who * 3 + md) * 16 + a[0]) * 16 + a[1];
+    if (key == have) return px;
+    have = key; memset(px, 0, sizeof px);
+    for (int s = 0; s < 2; s++) { const Pic *p = &ARMS[g->who][s][a[s]]; lay(px, p->px, p->X, p->P, p->W, p->N); }
+    lay(px, DEMONS[g->who][md].px, DEMONS[g->who][md].X, DEMONS[g->who][md].P, DEMONS[g->who][md].W, DEMONS[g->who][md].N);
+    return px;
+}
+/* How far down in the hole it is. The first bit of climbing shows the most, so its hands are out early. */
+static int drop(const Game *g) { float o = g->out; return (int)((o <= 0 ? 1 - o : powf(1 - (o > 1 ? 1 : o), 1.7f)) * 160); }
 static void demon(const Game *g, u32 *b)
 {
     int md = g->state == ST_HURT ? 1 : g->mood;
-    const u32 *s = (const void *)DEMONS[g->who][md].px; const int *ext = (const void *)DEMONS[g->who][md].ext, *pmax = (const void *)a_pmax;
+    const int *ext = (const void *)DEMONS[g->who][md].ext, *pmax = (const void *)a_pmax;
     static int inv[SH], sway[SH];
     float out = g->out;
-    const int demon_X = DEMONS[g->who][md].X, demon_P = DEMONS[g->who][md].P, demon_W = DEMONS[g->who][md].W, demon_N = DEMONS[g->who][md].N;
+    enum { demon_X = 0, demon_P = DEM_P, demon_W = SW, demon_N = DEM_N };
     if (out <= HIDDEN + .01f) return;
     int up = 0, mist = (int)(g->mist * 330);
     if (mist >= 330) return;
+    const u32 *s = whole(g, md);
     const unsigned char *noise = a_noise; int drift = (int)(g->clock * 26);
     int hot = g->state == ST_PLAY && (g->mode == M_PINK || g->mode == M_CAST);
-    int dy = (int)((1 - out) * 160) - up + (int)(2 * sinf(g->clock * 2.3f)), jx = 0;
+    int dy = drop(g) - up + (int)(2 * sinf(g->clock * 2.3f)), jx = 0;
     if (g->shake > 0) { jx = (int)(g->shake * 6 * sinf(g->clock * 71)); dy += (int)(g->shake * 5 * sinf(g->clock * 53)); }
     float amp = g->mode == M_RED ? 4.f : 1.6f;
     for (int y = 0; y < SH; y++) {
@@ -512,11 +656,10 @@ static void hud(const Game *g, u32 *b)
     char s[24];
     hearts(g, b);
     for (int i = 0; i < DEMON; i++) { int x = 219 + i % 5 * 23, y = 15 + i / 5 * 20; if (i < g->demon) AT(b, pip1, x, y); else AT(b, pip0, x, y); }
-    /* how far out, with the last symbol's hold in red */
-    int h = (int)(clampf(g->out, 0, 1) * 136), k = (int)(g->lock * 136), gone = g->slip > 0 && ((int)(g->clock * 10) & 1);
+    /* how far out; icy while a hit is slowing it down */
+    int h = (int)(clampf(g->out, 0, 1) * 136); unsigned ice = (unsigned)(clampf(g->slow_t * 1.2f, 0, 1) * 256);
     rect(b, 9, 84, 18, 140, 0xf4ecff, 256); rect(b, 11, 86, 14, 136, 0x0e0618, 256);
-    rect(b, 12, 222 - h, 12, h, 0xb6ff28, 256); rect(b, 12, 222 - k, 12, k, 0x7a1024, 256);
-    if (k || gone) rect(b, 6, 220 - k, 24, 4, gone ? 0xffffff : 0xff1830, 256);
+    rect(b, 12, 222 - h, 12, h, adds(mul(0xb6ff28, 256 - ice), mul(0x7ce4ff, ice)) & 0xffffff, 256);
     /* the green half is the speed, up to the limit; past it the rest fills, and at the top the record cracks */
     float speed = fabsf(g->vel) / SAFE_SPEED, full = .5f * (speed > 1 ? 1 : speed) + .5f * g->tension;
     if (g->tension > 0 && full < .5f + .5f * g->tension) full = .5f + .5f * g->tension;
@@ -525,7 +668,11 @@ static void hud(const Game *g, u32 *b)
     for (int i = 0; i < 16; i++) { u32 c = i < 8 ? 0xb6ff28 : i < 13 ? 0xffbe1e : 0xff3c3c; rect(b, 352, 213 - i * 42 / 5, 10, 7, i < n ? c : mul(c, 52), 256); }
     right(b, &TINY, 366, 70, "CRACK", g->tension > .05f ? 0xffbe1e : 0xf4ecff);
     if (g->combo > 1) { snprintf(s, sizeof s, "Combo x%d", g->combo); text(b, &SM, 42, 54, s, 0xffc832); }
-    if (g->mode == M_PINK) bar(b, "Press Centre!", 0xff50b4);
+    static const char *const SIDE[2] = {"Press left!", "Press right!"};
+    if (g->msg_t > 0 && g->mode == M_PULL && !g->claw) bar(b, "It's stronger!", 0xff50b4);
+    else if (g->claw == CLAW_UP && g->lvl == 1 && g->blocks < 2) bar(b, SIDE[g->claw_s], 0xffc832);      /* until you have the idea */
+    else if (g->last && g->tension <= .1f && g->mode == M_PULL) bar(b, "Drag it out!", ((int)(g->clock * 5) & 1) ? 0xf4ecff : 0xb6ff28);
+    else if (g->mode == M_PINK) bar(b, "Press Centre!", 0xff50b4);
     else if (g->mode == M_WARN || g->mode == M_RED) bar(b, "Stop turning!", 0xff3c46);
     else if (g->tension > .1f) bar(b, "Too fast!", 0xffb428);
     else if (g->mode == M_PULL && g->idle > .6f) bar(b, "Spin the record!", 0xb6ff28);
@@ -608,6 +755,50 @@ static inline u32 mix4(u32 a, u32 b, unsigned f) /* all four channels, f 0..256 
     return rb | (ag & 0xff00ff00);
 }
 static inline u32 scale4(u32 c, unsigned a) { return ((c & 0xff00ff) * a >> 8 & 0xff00ff) | ((c >> 8 & 0xff00ff) * a & 0xff00ff00); }
+static void marks(const Game *g, u32 *b, float t, float al) /* yellow and pink, up and away behind the demon */
+{
+    static const short X[13] = {46, 330, 120, 262, 190, 66, 310, 150, 235, 28, 345, 100, 280};
+    const int *edge = (const void *)a_sedge;
+    for (int i = (int)((t - .8f) / .24f) < 0 ? 0 : (int)((t - .8f) / .24f); i < 400 && (float)i * .24f - 2.2f < t; i++) {
+        unsigned h = hash((unsigned)i * 7 + (unsigned)g->lvl * 131 + 9); float u = (t - (float)i * .24f + 2.2f) / (2.2f + .8f * unit(h));
+        if (u <= 0 || u >= 1) continue;
+        float k = .72f + .48f * unit(h + 1), v = powf(sinf(3.1416f * u), .8f) * al; int half = (int)(MARK_N / 2 * k), step = (int)(65536 / k);
+        int cx = X[i % 13] + (int)(18 * unit(h + 2) - 9 + 7 * sinf(u * 5 + (float)i)), cy = (int)((i % 3 ? 52 + 134 * unit(h + 3) : 150 + 50 * unit(h + 3)) - 52 * u);
+        const unsigned char *m = a_marks + (h >> 5) % MARKS * MARK_N * MARK_N; u32 c = i & 1 ? 0xffd628 : 0xff3ca0; unsigned a = (unsigned)(v * 256);
+        for (int x = -half; x < half; x++) {
+            int px = cx + x, su = (x + half) * step >> 16;
+            if (px < 0 || px >= SW || su >= MARK_N) continue;
+            const unsigned char *col = m + su * MARK_N;
+            for (int y = -half; y < half; y++) {
+                int p = SH - 1 - cy + y, sv = (y + half) * step >> 16;
+                if (p <= SH - 1 - edge[px] || p < 0 || p >= SH || sv >= MARK_N || !col[sv]) continue;
+                u32 *q = b + px * SH + p; *q = adds(*q, mul(c, col[sv] * a >> 8));
+            }
+        }
+    }
+}
+/* The city goes dark; the deck and everything on it stays lit. */
+static void darken(const Game *g, u32 *b)
+{
+    const int *edge = (const void *)a_sedge; unsigned k = 256 - (unsigned)(g->dark * 256);
+    if (k > 252) return;
+    for (int x = 0; x < SW; x++) for (u32 *q = b + x * SH + SH - edge[x], *e = b + x * SH + SH; q < e; q++) *q = mul(*q, k) | 0xff000000;
+}
+static void blocked(const Game *g, u32 *b)
+{
+    int dy = drop(g);
+    if (g->burst_t > 0) AT(b, burst, hit_at[g->who][g->claw_s][0], hit_at[g->who][g->claw_s][1] + dy);
+    if (g->bub_t <= 0 || g->state != ST_PLAY) return;
+    /* on the side away from the claw; three symbols, and none of them polite */
+    int left = g->bub_s, dx = g->who == 3 && !left ? 16 : g->who == 2 && left ? -4 : 0, x0 = (left ? 28 + 55 : 209 + 51) + dx;
+    dy += g->bub_t > 1.5f ? (int)((g->bub_t - 1.5f) * 80) : 0;
+    if (left) sprite(b, a_bubble1, bubble1_X, bubble1_P, bubble1_W, bubble1_N, dx, dy); else sprite(b, a_bubble0, bubble0_X, bubble0_P, bubble0_W, bubble0_N, dx, dy);
+    for (int i = 0; i < 3; i++) {
+        const unsigned char *m = a_swear + g->swear[i] * TINY_N * TINY_N; int X = x0 + (i - 1) * 32 - TINY_N / 2, P = SH - 1 - (left ? 68 : 72) - dy - TINY_N / 2 + (i & 1 ? 1 : -1);
+        for (int u = 0; u < TINY_N; u++)
+            for (int v = 0; v < TINY_N; v++) { unsigned a = m[u * TINY_N + v]; int p = P + v; if (a && p >= 0 && p < SH) { a += a >> 7; u32 *q = b + (X + u) * SH + p; *q = adds(mul(*q, 256 - a), mul(i & 1 ? 0xc40a34 : 0x160824, a)); } }
+    }
+}
 /* The red stick man, a pose a beat of the record, forwards or backwards as it turns. */
 static void dancer(const Game *g, u32 *b)
 {
@@ -814,6 +1005,42 @@ static void lasers(const Game *g, u32 *b, float hype)
             beam(b, E[e].x, E[e].y, (E[e].a + ((float)i - (float)(n - 1) / 2) * fan * 1.15f + 24 * sinf(t * 1.35f + (float)e * 1.9f)) * .0174533f, C[(E[e].c + turn) % 3]);
         }
 }
+/* an arrow k times its size, pointing right or left */
+static void arrow(u32 *b, float cx, float cy, float k, int way, u32 c, u32 rim)
+{
+    int half = (int)(ARROW_N / 2 * k), step = (int)(65536 / k);
+    for (int i = -half; i < half; i++) {
+        int x = (int)cx + i, u = ((way > 0 ? i + half : half - 1 - i)) * step;
+        if (x < 0 || x >= SW || (u >> 16) >= ARROW_N - 1) continue;
+        for (int j = -half; j < half; j++) {
+            int p = SH - 1 - (int)cy + j, v = (j + half) * step;
+            if (p < 0 || p >= SH || (v >> 16) >= ARROW_N - 1) continue;
+            const unsigned char *q = a_arrow + ((u >> 16) * ARROW_N + (v >> 16)) * 2, *n = q + ARROW_N * 2;
+            unsigned fu = u >> 8 & 255, fv = v >> 8 & 255, e = ((q[1] * (256 - fv) + q[3] * fv) * (256 - fu) + (n[1] * (256 - fv) + n[3] * fv) * fu) >> 16;
+            if (!e) continue;
+            unsigned a = ((q[0] * (256 - fv) + q[2] * fv) * (256 - fu) + (n[0] * (256 - fv) + n[2] * fv) * fu) >> 16;
+            u32 *d = b + x * SH + p; e += e >> 7; a += a >> 7;
+            *d = adds(mul(adds(mul(*d, 256 - e), mul(rim, e)), 256 - a), mul(c, a));
+        }
+    }
+}
+static void copycat(const Game *g, u32 *b)
+{
+    static const char *const GOOD[ROUNDS] = {"Nice!", "Smooth!", "Killer!", "Perfect!"};
+    int me = g->ph != SO_WATCH, done = g->ph == SO_RESULT, bad = done ? missed(g) : 0, gap = g->n < 6 ? 45 : 43, wide = g->n * gap + 14, x0 = 187 - (g->n - 1) * gap / 2, X = 187 - wide / 2;
+    float t = g->run_t - (float)g->b0 * BEAT, q = t / BEAT;
+    const char *m = !me ? "Watch..." : !done ? "Your turn!" : !bad ? GOOD[g->round & 3] : bad == 1 ? "Close one!" : "Oof!";
+    text(b, &MID, 170 - width(&MID, m) / 2, 54, m, !me ? 0xff50b4 : !bad ? 0xb6ff28 : bad == 1 ? 0xffbe28 : 0xff3c46);
+    rect(b, X + 4, 70, wide - 8, 50, 0x0a0514, 214); rect(b, X, 74, 4, 42, 0x0a0514, 214); rect(b, X + wide - 4, 74, 4, 42, 0x0a0514, 214);
+    for (int i = 0; i < g->n; i++) {
+        int x = x0 + i * gap, d = g->pat[i]; float age = me ? g->run_t - g->done_t[i] : (q - g->at_b[i]) * BEAT, k = age >= 0 ? 1 + .3f * expf(-age * 14) : 1;
+        if (!me) { if (age < 0) rect(b, x - 3, 91, 6, 6, 0x604882, 256); else arrow(b, (float)x, 94, k, d, age < .22f ? 0xff50b4 : 0xbe3c8c, 0x06030c); }
+        else if (i >= g->got && !done) arrow(b, (float)x, 94, 1, d, i == g->got ? 0xaa82d7 : 0x5c467c, i == g->got ? 0xf4ecff : 0x06030c);
+        else if (g->res[i] == 1) arrow(b, (float)x, 94, k, d, 0xb6ff28, 0x06030c);
+        else { arrow(b, (float)x, 94, k, d, 0xff323c, 0x06030c); for (int j = -9; j <= 9; j++) { rect(b, x + j - 1, 94 + j - 1, 3, 3, 0xf4ecff, 256); rect(b, x + j - 1, 94 - j - 1, 3, 3, 0xf4ecff, 256); } }
+    }
+    if (g->ph == SO_TURN) { float f = clampf(1 - t / g->limit, 0, 1); int w = (int)((float)(wide - 24) * f); rect(b, 187 - w / 2, 114, w, 3, f > .3f ? 0xb6ff28 : 0xff3c46, 256); }
+}
 static void solo_draw(const Game *g, u32 *b, int pos)
 {
     static u32 stage[SW * SH]; static int built = -1;
@@ -833,14 +1060,18 @@ static void solo_draw(const Game *g, u32 *b, int pos)
         if (kind < 3) b[l[0]] = 0xff000000 | (kind == 2 ? 0x050309 : kind ? 0xf4ecff : a >> 7 & 1 ? 0xb03cff : 0xff3c96);
     }
     sprite(b, a_tarm, tarm_X, tarm_P, tarm_W, tarm_N, 0, 0);
-    sprite(b, a_hand, hand_X, hand_P, hand_W, hand_N, -HAND_DX + (int)g->hand_d - (int)(g->lift * 5), -HAND_DY + (int)(fabsf(g->hand_d) * .12f) + (int)(g->lift * 8));
-    lasers(g, b, hype);
+    float t = g->run_t - (float)g->b0 * BEAT, off = g->over < 0 && g->ph == SO_WATCH ? clampf(t * 5, 0, 1) : g->over < 0 && g->ph == SO_TURN ? clampf(1 - t * 6, 0, 1) : 0;   /* hands off while it plays */
+    off = off > g->lift ? off : g->lift;
+    sprite(b, a_hand, hand_X, hand_P, hand_W, hand_N, -HAND_DX + (int)(g->hand_d * (1 - off)) - (int)(off * 14), -HAND_DY + (int)(fabsf(g->hand_d) * .12f) + (int)(off * 26));
+    int nuts = g->ph == SO_NUTS; lasers(g, b, nuts ? 1.5f : g->ph == SO_WATCH ? 0 : hype);
     rect(b, 63, 13, 236, 24, 0xf4ecff, 256); rect(b, 65, 15, 232, 20, 0x0e0618, 256);
     for (int i = 0; i < HYPE; i++) { u32 c = i < 8 ? 0xff3c96 : i < 16 ? 0xffbe28 : 0xb6ff28; rect(b, 67 + i * 10, 17, 8, 16, (float)i < hype * HYPE ? c : mul(c, 46), 256); }
     if (g->won) AT(b, heart2, 319, 24); else AT(b, heart0, 319, 24);
-    text(b, &SM, 62, 54, "HYPE", 0xf4ecff);
-    snprintf(s, sizeof s, "0:%02d", (int)ceilf(g->left)); right(b, &SM, 318, 54, s, g->left < 5 && !g->won && ((int)(g->clock * 4) & 1) ? 0xff3c46 : 0xf4ecff);
-    const char *m = g->won ? "They love you!" : g->over >= 0 ? "Tough crowd!" : g->run_t < 1.8f ? "Scratch solo!" : g->run_t < 3.6f ? "Go nuts!" : 0;
+    if (nuts || g->ph == SO_INTRO) text(b, &SM, 62, 54, nuts && g->over < 0 ? "HYPE x2" : "HYPE", nuts && g->over < 0 ? 0xffc832 : 0xf4ecff);
+    if (nuts) snprintf(s, sizeof s, "0:%02d", (int)ceilf(g->left)); else snprintf(s, sizeof s, "%d/%d", g->round + 1, ROUNDS);
+    if (g->ph != SO_INTRO) right(b, &SM, 318, 54, s, nuts && g->left < 3 && !g->won && ((int)(g->clock * 4) & 1) ? 0xff3c46 : 0xf4ecff);
+    const char *m = g->won ? "They love you!" : g->over >= 0 ? "Tough crowd!" : g->ph == SO_INTRO ? "Scratch solo!" : nuts ? "Go nuts!" : 0;
+    if (!m) copycat(g, b);
     if (m) centre(b, &HUGE_, 96, m, g->over >= 0 && !g->won ? 0xff50b4 : 0xb6ff28);
 }
 /* ---------------------------------------------------------------- the crate dig */
@@ -916,14 +1147,14 @@ static void dig_draw(const Game *g, u32 *b)
     if (g->won) { unsigned a = (unsigned)(up * (.8f + .2f * sinf(g->clock * 8)) * 256); for (int i = 0; i < SW * SH; i++) if (a_aura[i] > 1) b[i] = adds(b[i], mul(0xb6ff28, a_aura[i] * a >> 8)); }
     for (int i = first + 7; i > first; i--) {
         if (i >= COVERS) continue;
-        float z = (float)i - g->place, w = COVER - 3 * z, y = 206.5f - 3.8f * z, k = .92f - .1f * z;
+        float z = (float)i - g->place, w = COVER - 3 * z, y = COVER_Y2 / 2.f - 3.8f * z, k = .92f - .1f * z;
         unsigned dim = z < .02f ? 256 : (unsigned)((k < .25f ? .25f : k) * 256);
         sleeve(b, g->order2[i], w, w, y, 187, dim, i == g->haunted ? (unsigned)(f * 256) : 0, fr > 0 && i == first + 1 ? 0 : 5);
         rect(b, (int)(187 - w / 2 + .5f), SH - (SH - (int)(y + .5f) + (int)(w + .5f)), (int)(w + .5f), 1, mul(EDGE[i % 6], dim), 256);
     }
     if (first < COVERS) {
         float big = 1 + .04f * up + .1f * sinf(fr * 1.5708f), q = cosf(fr * 1.5708f);
-        sleeve(b, g->order2[first], COVER * big, COVER * big * (q < .03f ? .03f : q), 206.5f + 10 * fr - 12 * up, 187, (unsigned)(256 - 64 * fr), first == g->haunted ? (unsigned)(f * 256) : 0, 0);
+        sleeve(b, g->order2[first], COVER * big, COVER * big * (q < .03f ? .03f : q), COVER_Y2 / 2.f + 10 * fr - 12 * up, 187, (unsigned)(256 - 64 * fr), first == g->haunted ? (unsigned)(f * 256) : 0, 0);
     }
     sprite(b, a_stand, stand_X, stand_P, stand_W, stand_N, 0, 0);
     leds(g, b);
@@ -931,9 +1162,10 @@ static void dig_draw(const Game *g, u32 *b)
     if (bad) rect(b, 0, 0, SW, SH, 0xff1830, 44);
     hearts(g, b);
     if (!g->won) { snprintf(s, sizeof s, "0:%02d", (int)ceilf(g->left)); right(b, &SM, 330, 24, s, g->left < 4 && ((int)(g->clock * 4) & 1) ? 0xff3c46 : 0xf4ecff); }
-    rect(b, 0, 254, SW, 66, 0x06030c, 160);
-    centre(b, bad || g->won ? &BIG : &MID, 270, g->won ? "Got it!" : bad ? g->left <= 0 ? "Too slow!" : "Wrong record!" : "Find the haunted one", g->won ? 0xb6ff28 : bad ? 0xff3c46 : 0xf4ecff);
-    centre(b, &SM, 300, g->won ? "Now go get that demon" : bad ? "You lose a heart" : "Turn to flip, Centre to grab", bad || g->won ? 0xf4ecff : 0xb6ff28);
+    if (!bad && !g->won) { rect(b, 0, 272, SW, 48, 0x06030c, 184); centre(b, &SM, 293, "Turn to flip, Centre to grab", 0xb6ff28); return; }
+    rect(b, 0, 254, SW, 66, 0x06030c, 204);
+    centre(b, &BIG, 270, g->won ? "Got it!" : g->left <= 0 ? "Too slow!" : "Wrong record!", g->won ? 0xb6ff28 : 0xff3c46);
+    centre(b, &SM, 300, g->won ? "Now go get that demon" : "You lose a heart", 0xf4ecff);
 }
 /* ---------------------------------------------------------------- the lot */
 static void row(u32 *b, int y, int h, int x, const char *l, const char *v, int on)
@@ -972,7 +1204,11 @@ void game_draw(const Game *g, u32 *b, int pos)
     else if (g->state == ST_DIG) dig_draw(g, b);
     else {
         memcpy(b, CITIES[g->city].bg, SW * SH * 4);
-        if (g->state != ST_CITY) scenery(g, b);
+        if (g->state != ST_CITY) {
+            scenery(g, b); darken(g, b);
+            if (g->state == ST_BANISH) marks(g, b, g->end_t, clampf(g->end_t * 2, 0, 1));
+            if (g->state == ST_FINISH && g->end_t < DRAW_T + .3f) marks(g, b, g->end_t + 4, clampf((DRAW_T + .3f - g->end_t) / .3f, 0, 1));
+        }
         else if (g->city == 0) dancer(g, b);
         record(g, b, (const void *)CITIES[g->city].bg, pos);
         if (g->state != ST_CITY) demon(g, b);
@@ -982,13 +1218,13 @@ void game_draw(const Game *g, u32 *b, int pos)
     if (g->state >= ST_INTRO && g->state <= ST_CRACK) {
         if (g->mist > 0 && g->mist < 1) puffs(g, b);
         if (g->state == ST_MATCH) match(g, b);
-        if (g->state == ST_FINISH && g->end_t < DRAW_T + .5f) rect(b, 0, 0, SW, SH, 0x050209, (int)(170 * clampf((DRAW_T + .5f - g->end_t) * 3, 0, 1)));   /* so the red reads as red */
+        if (g->state == ST_FINISH && g->end_t < DRAW_T + .5f) rect(b, 0, 0, SW, SH, 0x050209, (int)(90 * clampf((DRAW_T + .5f - g->end_t) * 3, 0, 1)));   /* so the red reads as red */
         if (g->cast >= 0) symbol(g, b);
         if (g->state != ST_MATCH && (g->cast < 0 || g->cast > DRAW_T + .15f))
             sprite(b, a_hand, hand_X, hand_P, hand_W, hand_N, -HAND_DX + (int)g->hand_d - (int)(g->lift * 5), -HAND_DY + (int)(fabsf(g->hand_d) * .12f) + (int)(g->lift * 8));
     }
     if (g->swipe > 0 && g->state <= ST_CRACK) claws(g, b);
-    if (g->state == ST_PLAY) hud(g, b);
+    if (g->state == ST_PLAY) { hud(g, b); blocked(g, b); }
     if (g->state == ST_BANISH && g->end_t > .35f) {
         float in = (g->end_t - .35f) / .16f, away = g->end_t > 1.9f ? (g->end_t - 1.9f) / .2f : 0;
         int x = in < 1 ? (int)((1 - in) * SW) : (int)(-away * SW);

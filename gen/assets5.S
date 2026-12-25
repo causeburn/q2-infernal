@@ -97,6 +97,286 @@ a_dem32:
 a_ext32:
 .incbin "gen/ext32.bin"
 .balign 16
+.globl a_arm000
+a_arm000:
+.incbin "gen/arm000.bin"
+.balign 16
+.globl a_arm001
+a_arm001:
+.incbin "gen/arm001.bin"
+.balign 16
+.globl a_arm002
+a_arm002:
+.incbin "gen/arm002.bin"
+.balign 16
+.globl a_arm003
+a_arm003:
+.incbin "gen/arm003.bin"
+.balign 16
+.globl a_arm004
+a_arm004:
+.incbin "gen/arm004.bin"
+.balign 16
+.globl a_arm005
+a_arm005:
+.incbin "gen/arm005.bin"
+.balign 16
+.globl a_arm006
+a_arm006:
+.incbin "gen/arm006.bin"
+.balign 16
+.globl a_arm007
+a_arm007:
+.incbin "gen/arm007.bin"
+.balign 16
+.globl a_arm010
+a_arm010:
+.incbin "gen/arm010.bin"
+.balign 16
+.globl a_arm011
+a_arm011:
+.incbin "gen/arm011.bin"
+.balign 16
+.globl a_arm012
+a_arm012:
+.incbin "gen/arm012.bin"
+.balign 16
+.globl a_arm013
+a_arm013:
+.incbin "gen/arm013.bin"
+.balign 16
+.globl a_arm014
+a_arm014:
+.incbin "gen/arm014.bin"
+.balign 16
+.globl a_arm015
+a_arm015:
+.incbin "gen/arm015.bin"
+.balign 16
+.globl a_arm016
+a_arm016:
+.incbin "gen/arm016.bin"
+.balign 16
+.globl a_arm017
+a_arm017:
+.incbin "gen/arm017.bin"
+.balign 16
+.globl a_arm100
+a_arm100:
+.incbin "gen/arm100.bin"
+.balign 16
+.globl a_arm101
+a_arm101:
+.incbin "gen/arm101.bin"
+.balign 16
+.globl a_arm102
+a_arm102:
+.incbin "gen/arm102.bin"
+.balign 16
+.globl a_arm103
+a_arm103:
+.incbin "gen/arm103.bin"
+.balign 16
+.globl a_arm104
+a_arm104:
+.incbin "gen/arm104.bin"
+.balign 16
+.globl a_arm105
+a_arm105:
+.incbin "gen/arm105.bin"
+.balign 16
+.globl a_arm106
+a_arm106:
+.incbin "gen/arm106.bin"
+.balign 16
+.globl a_arm107
+a_arm107:
+.incbin "gen/arm107.bin"
+.balign 16
+.globl a_arm110
+a_arm110:
+.incbin "gen/arm110.bin"
+.balign 16
+.globl a_arm111
+a_arm111:
+.incbin "gen/arm111.bin"
+.balign 16
+.globl a_arm112
+a_arm112:
+.incbin "gen/arm112.bin"
+.balign 16
+.globl a_arm113
+a_arm113:
+.incbin "gen/arm113.bin"
+.balign 16
+.globl a_arm114
+a_arm114:
+.incbin "gen/arm114.bin"
+.balign 16
+.globl a_arm115
+a_arm115:
+.incbin "gen/arm115.bin"
+.balign 16
+.globl a_arm116
+a_arm116:
+.incbin "gen/arm116.bin"
+.balign 16
+.globl a_arm117
+a_arm117:
+.incbin "gen/arm117.bin"
+.balign 16
+.globl a_arm200
+a_arm200:
+.incbin "gen/arm200.bin"
+.balign 16
+.globl a_arm201
+a_arm201:
+.incbin "gen/arm201.bin"
+.balign 16
+.globl a_arm202
+a_arm202:
+.incbin "gen/arm202.bin"
+.balign 16
+.globl a_arm203
+a_arm203:
+.incbin "gen/arm203.bin"
+.balign 16
+.globl a_arm204
+a_arm204:
+.incbin "gen/arm204.bin"
+.balign 16
+.globl a_arm205
+a_arm205:
+.incbin "gen/arm205.bin"
+.balign 16
+.globl a_arm206
+a_arm206:
+.incbin "gen/arm206.bin"
+.balign 16
+.globl a_arm207
+a_arm207:
+.incbin "gen/arm207.bin"
+.balign 16
+.globl a_arm210
+a_arm210:
+.incbin "gen/arm210.bin"
+.balign 16
+.globl a_arm211
+a_arm211:
+.incbin "gen/arm211.bin"
+.balign 16
+.globl a_arm212
+a_arm212:
+.incbin "gen/arm212.bin"
+.balign 16
+.globl a_arm213
+a_arm213:
+.incbin "gen/arm213.bin"
+.balign 16
+.globl a_arm214
+a_arm214:
+.incbin "gen/arm214.bin"
+.balign 16
+.globl a_arm215
+a_arm215:
+.incbin "gen/arm215.bin"
+.balign 16
+.globl a_arm216
+a_arm216:
+.incbin "gen/arm216.bin"
+.balign 16
+.globl a_arm217
+a_arm217:
+.incbin "gen/arm217.bin"
+.balign 16
+.globl a_arm300
+a_arm300:
+.incbin "gen/arm300.bin"
+.balign 16
+.globl a_arm301
+a_arm301:
+.incbin "gen/arm301.bin"
+.balign 16
+.globl a_arm302
+a_arm302:
+.incbin "gen/arm302.bin"
+.balign 16
+.globl a_arm303
+a_arm303:
+.incbin "gen/arm303.bin"
+.balign 16
+.globl a_arm304
+a_arm304:
+.incbin "gen/arm304.bin"
+.balign 16
+.globl a_arm305
+a_arm305:
+.incbin "gen/arm305.bin"
+.balign 16
+.globl a_arm306
+a_arm306:
+.incbin "gen/arm306.bin"
+.balign 16
+.globl a_arm307
+a_arm307:
+.incbin "gen/arm307.bin"
+.balign 16
+.globl a_arm310
+a_arm310:
+.incbin "gen/arm310.bin"
+.balign 16
+.globl a_arm311
+a_arm311:
+.incbin "gen/arm311.bin"
+.balign 16
+.globl a_arm312
+a_arm312:
+.incbin "gen/arm312.bin"
+.balign 16
+.globl a_arm313
+a_arm313:
+.incbin "gen/arm313.bin"
+.balign 16
+.globl a_arm314
+a_arm314:
+.incbin "gen/arm314.bin"
+.balign 16
+.globl a_arm315
+a_arm315:
+.incbin "gen/arm315.bin"
+.balign 16
+.globl a_arm316
+a_arm316:
+.incbin "gen/arm316.bin"
+.balign 16
+.globl a_arm317
+a_arm317:
+.incbin "gen/arm317.bin"
+.balign 16
+.globl a_burst
+a_burst:
+.incbin "gen/burst.bin"
+.balign 16
+.globl a_bubble0
+a_bubble0:
+.incbin "gen/bubble0.bin"
+.balign 16
+.globl a_bubble1
+a_bubble1:
+.incbin "gen/bubble1.bin"
+.balign 16
+.globl a_marks
+a_marks:
+.incbin "gen/marks.bin"
+.balign 16
+.globl a_swear
+a_swear:
+.incbin "gen/swear.bin"
+.balign 16
+.globl a_arrow
+a_arrow:
+.incbin "gen/arrow.bin"
+.balign 16
 .globl a_point
 a_point:
 .incbin "gen/point.bin"
@@ -216,6 +496,10 @@ a_crowd:
 .globl a_crowd_t
 a_crowd_t:
 .incbin "gen/crowd_t.bin"
+.balign 16
+.globl a_drums
+a_drums:
+.incbin "gen/drums.bin"
 .balign 16
 .globl a_fx3
 a_fx3:

@@ -25,7 +25,7 @@
 #include <unistd.h>
 #endif
 enum { RATE = 44100 };
-static int scene, crowd_in, fx2_in, wheel_in, motor_in = 1024, tempo_in = 1024, fx_in, pos_out, gain = 65536;
+static int scene, crowd_in, drums_in, fx2_in, wheel_in, motor_in = 1024, tempo_in = 1024, fx_in, pos_out, gain = 65536;
 static double pos, pending, rate_w, rate_m, rate_s;
 /* the song on the record: plays from 0, then goes round from `from` to `end` */
 static pthread_mutex_t song_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -33,13 +33,18 @@ static struct { const short *data; int end, from, ch; } song = {0, TURN, 0, 1};
 static int ready, rewind_in, song_out, mode, vol = 256;
 static int64_t sp, cp;     /* where the song is, where the scratch is */
 static const short *fx_at, *fb_at;
-static int fx_left, fb_left, beat_v, crowd_v, cheer_at;
+static int fx_left, fb_left, beat_v, crowd_v, cheer_at, drum_v, drum_at, drum_k;
 #define FX(n) {a_fx, FX_##n, FX_##n##_N}
 #define FX2(n) {a_fx2, FX2_##n, FX2_##n##_N}
 #define FX3(n) {a_fx3, FX3_##n, FX3_##n##_N}
-static const struct { const unsigned char *data; int at, n; } fx_tab[] = {FX(GROWL), FX(CAST), FX(HIT), FX(HURT), FX(WARN), FX(CRACK), FX(WIN), FX2(SCREAM), FX2(TICK), FX2(TOCK), FX2(BANISH), FX3(FLIP), FX3(GRAB), FX3(MURMUR), FX3(ROAR)};
+static const struct { const unsigned char *data; int at, n; } fx_tab[] = {FX(GROWL), FX(CAST), FX(HIT), FX(HURT), FX(WARN), FX(CRACK), FX(WIN), FX2(SCREAM), FX2(TICK), FX2(TOCK), FX2(BANISH), FX3(FLIP), FX3(GRAB), FX3(MURMUR), FX3(ROAR), FX3(CLAW), FX3(BLOCK),
+#if HAS_SUCCESS
+    FX3(SUCCESS),
+#endif
+};
 enum { FX_COUNT = sizeof fx_tab / sizeof *fx_tab };
 void audio_scene(int v) { __atomic_store_n(&scene, v, __ATOMIC_RELAXED); }
+void audio_drums(int v) { __atomic_store_n(&drums_in, v, __ATOMIC_RELAXED); }
 void audio_crowd(int v) { __atomic_store_n(&crowd_in, v, __ATOMIC_RELAXED); }
 void audio_wheel(int u) { int v = __atomic_load_n(&scene, __ATOMIC_RELAXED); if (v == 0 || v == 2) __atomic_fetch_add(&wheel_in, u, __ATOMIC_RELAXED); }
 void audio_motor(int s) { __atomic_store_n(&motor_in, s, __ATOMIC_RELAXED); }
@@ -65,7 +70,7 @@ void audio_mix(short *out, int n)
     double motor = __atomic_load_n(&motor_in, __ATOMIC_RELAXED) / 1024.0, tempo = __atomic_load_n(&tempo_in, __ATOMIC_RELAXED) / 1024.0;
     int id = __atomic_exchange_n(&fx_in, 0, __ATOMIC_RELAXED), md = __atomic_load_n(&mode, __ATOMIC_RELAXED);
     if (id >= 1 && id <= FX_COUNT) { fx_at = (const short *)(const void *)fx_tab[id - 1].data + fx_tab[id - 1].at; fx_left = fx_tab[id - 1].n; }
-    int at = __atomic_load_n(&scene, __ATOMIC_RELAXED), solo = at == 2 || at == 4;
+    int at = __atomic_load_n(&scene, __ATOMIC_RELAXED), solo = at == 2 || at == 4 || at == 5, on = at == 2 || at == 5, drums = __atomic_load_n(&drums_in, __ATOMIC_RELAXED);
     id = __atomic_exchange_n(&fx2_in, 0, __ATOMIC_RELAXED);
     if (id >= 1 && id <= FX_COUNT) { fb_at = (const short *)(const void *)fx_tab[id - 1].data + fx_tab[id - 1].at; fb_left = fx_tab[id - 1].n; }
     /* Wheel travel comes in lumps, one a UI pass; let it out over about 15 ms, smoothed again. */
@@ -84,8 +89,13 @@ void audio_mix(short *out, int n)
     int v0 = vol; vol += (to - vol) * n / (n + 400);
     if (vol == v0 && to != vol) vol += to > vol ? 1 : -1;
     int b0 = beat_v, c0 = crowd_v;
-    beat_v += ((at == 2 && md < 2 ? 256 : 0) - beat_v) * n / (n + 600); if (beat_v < 3 && at != 2) beat_v = 0;
-    crowd_v += ((at == 2 && md < 2 ? __atomic_load_n(&crowd_in, __ATOMIC_RELAXED) : 0) - crowd_v) * n / (n + 3000); if (crowd_v < 12 && at != 2) crowd_v = 0;
+    beat_v += ((on && md < 2 ? 256 : 0) - beat_v) * n / (n + 600); if (beat_v < 3 && !on) beat_v = 0;
+    crowd_v += ((on && md < 2 ? __atomic_load_n(&crowd_in, __ATOMIC_RELAXED) : 0) - crowd_v) * n / (n + 3000); if (crowd_v < 12 && !on) crowd_v = 0;
+    /* the drums keep count from the start of the solo, heard or not, so they come in on the beat */
+    if (!solo) drum_at = 0;
+    int d0 = drum_v; if (drums) drum_k = drums > 1;
+    drum_v += ((on && drums && md < 2 ? 256 : 0) - drum_v) * n / (n + 200); if (drum_v < 3 && !(on && drums)) drum_v = 0;
+    const short *drum = (const short *)(const void *)a_drums + drum_k * TURN;
     pthread_mutex_lock(&song_mu);
     if (__atomic_exchange_n(&rewind_in, 0, __ATOMIC_RELAXED)) sp = 0;
     /* Fixed point inside the loop: the position is 16.16 of a sample. */
@@ -124,13 +134,20 @@ void audio_mix(short *out, int n)
             bi += dbi; bp += bi >> 4;
             while (bp >= round_) bp -= round_;
             while (bp < 0) bp += round_;
-            int a = (int)(bp >> 16), b = (int)(bp & 65535) >> 1, x = beat[a], v = bi < 0 ? -(bi >> 4) : bi >> 4;
+            int a = (int)(bp >> 16), b = (int)(bp & 65535) >> 1, x = beat[a], v = bi < 0 ? -(bi >> 4) : bi >> 4, hs_ = v;
             x += (beat[a + 1 < TURN ? a + 1 : 0] - x) * b >> 15;
             x = x * (b0 + (beat_v - b0) * i / n) * 5 >> 11;
             if (v < 16384) x = x * (v >> 2) >> 12;            /* a record standing still makes no sound */
             if (md == 1) x = x * 3 >> 2;
             L += x; R += x;
+            if (hs_ > 78643) {                                /* fast enough and the needle squeals over it */
+                int64_t z = (bp * 9 / 10) % whole; int a2 = (int)(z >> 16), y = sc[a2]; y += (sc[a2 + 1 < SCRATCH_N ? a2 + 1 : 0] - y) * ((int)(z & 65535) >> 1) >> 15;
+                int over = hs_ - 78643; if (over > 65536) over = 65536;
+                y = y * (over >> 4) / 4096 * (b0 + (beat_v - b0) * i / n) * 7 >> 12; L += y; R += y;
+            }
         }
+        if (d0 | drum_v) { int x = drum[drum_at] * (d0 + (drum_v - d0) * i / n) * 7 >> 11; L += x; R += x; }
+        if (on && ++drum_at >= TURN) drum_at = 0;
         if (c0 | crowd_v) {
             int x = cheer[cheer_at] * (c0 + (crowd_v - c0) * i / n) >> 9;
             if (++cheer_at >= CHEER_N) cheer_at = 0;

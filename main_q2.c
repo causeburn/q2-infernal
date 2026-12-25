@@ -125,7 +125,7 @@ int main(int argc, char **argv)
         if (!g.sound_ok) { static short waste[4410 * 2]; int n = (int)(dt * 44100); audio_mix(waste, n > 4410 ? 4410 : n); }
         g.song_pos = audio_song_pos();
         game_tick(&g, (float)dt, w);
-        audio_motor(g.motor); audio_tempo(g.tempo); audio_scene(game_audio(&g)); audio_crowd(g.won ? 256 : 40 + (int)(g.hype * 190)); audio_mode(g.sound);
+        audio_motor(g.motor); audio_tempo(g.tempo); audio_scene(game_audio(&g)); audio_drums(g.drums); audio_crowd(g.won ? 256 : 30 + (int)(g.hype * 130 + g.cheer * 95)); audio_mode(g.sound);
         if (g.song_changed) { g.song_changed = 0; song_want(g.song); }
         if (g.rewind) { g.rewind = 0; audio_rewind(); }
         if (g.save) { g.save = 0; settings(&g, 1); }

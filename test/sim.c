@@ -1,5 +1,5 @@
 /* PC check: a bot plays; frames go out as PPM, sound as raw s16.
- * sim speed react mode difficulty seed level city records [outdir]; mode 0 plays right, 1 never presses, 2 never stops, 3 mashes, 4 both ways, 7 unsteadily
+ * sim speed react mode difficulty seed level city records [outdir]; mode 0 plays right, 1 never presses, 2 never stops, 3 mashes, 4 both ways, 7 unsteadily, 8 never blocks, 9 always blocks left
  * records: how many in a row, with the solo or the dig between them */
 #include "game.h"
 #include "audio.h"
@@ -33,10 +33,13 @@ int main(int c,char**v){
     if(mode==7)s*=1+.12f*sinf(g.clock*5)+.1f*sinf(g.clock*13+1);   /* an unsteady hand */
     if(mode==4&&(f/40)&1)s=-s;
     if(mode==3?f%9==0:mode!=1&&g.mode==M_PINK&&mt>react&&!pressed){game_key(&g,KEY_CENTRE,1);pressed=1;}
+    {static float up;static int was;if(g.state==ST_PLAY&&g.claw==CLAW_UP){if(!was)up=0;up+=1/60.f;was=1;if(mode!=1&&mode!=8&&up>react){game_key(&g,mode==9||!g.claw_s?KEY_PREV:KEY_NEXT,1);was=0;}}else was=0;}
     if(g.state==ST_MATCH){ /* look, turn, press; mode 5 picks the first, mode 6 waits */
       s=0; if(g.wrong_t<=0&&mode!=6){int ok=g.order[g.pick]==g.target;if(mode==5){if(g.match_t<4.5f)game_key(&g,KEY_CENTRE,1);}
         else if(1){if(!ok)s=-60;else if(fabsf(g.scroll)<.1f)game_key(&g,KEY_CENTRE,1);}}}
-    if(g.state==ST_SOLO){s=(f%17<8?1:-1)*(speed>300?300:speed*1.3f);if(mode==1)s=speed;}   /* mode 1: only spins it */
+    if(g.state==ST_SOLO){s=0;                                                          /* copies the moves, every fifth one wrong in mode 8 */
+      if(g.ph==SO_TURN&&g.got<g.n){int d=g.pat[g.got];if(mode==8&&g.right_moves%5==4)d=-d;static int k;k++;s=k%16<7?-d*240.f:0;}
+      if(g.ph==SO_NUTS)s=mode==1?speed:(f%17<8?1:-1)*(speed>300?300:speed*1.3f);}
     if(g.state==ST_DIG){static int seen;s=0;                                       /* turns until a face goes by, then turns back */
       if(g.run_t<.05f)seen=0;
       if(g.sorry<=0&&g.over<0){float u=g.place-g.haunted;if(u>.3f&&u<.6f)seen=1;
@@ -44,7 +47,7 @@ int main(int c,char**v){
         else if(!seen)s=-95;else if(g.at>g.haunted)s=mt>.1f&&g.run_t>1?70:0;else if(g.place==g.at)game_key(&g,KEY_CENTRE,1);}}
     if(g.state>=ST_WIN&&g.state<=ST_CRACK)s=0;
     if(g.combo>combo)combo=g.combo;
-    acc+=s/60;int w=(int)acc;acc-=w;audio_wheel(w);audio_motor(g.motor);audio_tempo(g.tempo);audio_scene(game_audio(&g));audio_crowd(g.won?256:40+(int)(g.hype*190));g.song_pos=out?audio_song_pos():(int)(g.clock*44100);
+    acc+=s/60;int w=(int)acc;acc-=w;audio_wheel(w);audio_motor(g.motor);audio_tempo(g.tempo);audio_scene(game_audio(&g));audio_drums(g.drums);audio_crowd(g.won?256:30+(int)(g.hype*130+g.cheer*95));g.song_pos=out?audio_song_pos():(int)(g.clock*44100);
     for(have+=735;have>=256;have-=256){audio_mix(pcm,256);if(a)fwrite(pcm,4,256,a);}
     game_tick(&g,1/60.f,w);
     if(g.snd){audio_fx(g.snd);g.snd=0;}
@@ -54,6 +57,6 @@ int main(int c,char**v){
     if(g.state>=ST_WIN&&g.state<=ST_CRACK&&g.end_t>1.5f){if(!(g.state==ST_WIN&&--more>0))break;total+=g.t;g.t=0;game_key(&g,KEY_CENTRE,1);}
   }
   static const char*const R[]={"title","city","intro","timeout","banish","match","finish","WIN","DEAD","CRACK","solo","dig"};
-  printf("speed %3.0f react %.2f mode %d diff %d lvl %d: %-7s %3.0fs combo %d slips %d solos %d/%d digs %d/%d you %d demon %d misses %d burns %d wrong %d late %d",speed,react,mode,level,g.lvl,R[g.state],g.t+total,combo,g.slips,solos,g.solos,digs,g.digs,g.you,g.demon,g.misses,g.burns,g.wrong,g.lates);
+  printf("speed %3.0f react %.2f mode %d diff %d lvl %d: %-7s %3.0fs combo %d blocks %d/%d last %d back %d solos %d/%d digs %d/%d you %d demon %d misses %d burns %d wrong %d late %d",speed,react,mode,level,g.lvl,R[g.state],g.t+total,combo,g.blocks,g.blocks+g.swiped,g.lasts,g.backs,solos,g.solos,digs,g.digs,g.you,g.demon,g.misses,g.burns,g.wrong,g.lates);
   if(nd)printf(" draw %.2fms",dr/nd);
   puts("");if(a)fclose(a);if(out)song_quit();return 0;}

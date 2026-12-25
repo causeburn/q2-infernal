@@ -4,12 +4,23 @@ import glob, os, random, wave, sys, numpy as np, math, m
 from genC import small, spr1, panel, u32, spr
 from concurrent.futures import ProcessPoolExecutor as P
 from ui import *
-import moods, hand9, hand11, crowd, haunt
+import moods, hand9, hand11, crowd, haunt, arms
+COVER,DN=178,24                                       # the covers' size, and how far down the stand is
 KEEP=2.2                                              # outline round the lettering
 def col(a): return np.ascontiguousarray(a)
-def demon_job(a):
-    i,md=a; g,al=spr1(lambda s:moods.MD[i](s,md)); B,Hd=spr(f'dem{i}{md}',g,al)
+def demon_job(a):                                     # the body alone; the arms are apart
+    i,md=a; g,al=spr1(arms.body(i,md)); B,Hd=spr(f'dem{i}{md}',g,al); _,al=spr1(lambda s:moods.MD[i](s,md))
     ext=np.array([np.abs(np.where(al[y]>40)[0]-CX).max() if (al[y]>40).any() else 0 for y in range(H)],float); em=np.array([ext[max(0,y-9):y+10].max() for y in range(H)]); em=np.convolve(np.pad(em,8,mode='edge'),np.ones(17)/17,'valid'); B.append((f'ext{i}{md}',np.maximum(em,10).astype('<i4'))); return B,Hd
+def arm_job(a):
+    i,s=a; c=arms.record_calls(i); B=[];Hd=[]
+    for k in range(arms.WIG+2): b,h=spr(f'arm{i}{s}{k}',*spr1(arms.arm(i,s,k,c))); B+=b; Hd+=h
+    return B,Hd
+def bubble_job(_):
+    B=[];Hd=[]
+    for n,f in(('burst',arms.burst),('bubble0',arms.bubble(*arms.BUB[0])),('bubble1',arms.bubble(*arms.BUB[1]))): b,h=spr(n,*spr1(f)); B+=b; Hd+=h
+    Hd.append('static const short hit_at[4][2][2] = {'+', '.join('{'+', '.join('{%d, %d}'%arms.at(i,s) for s in(0,1))+'}' for i in range(4))+'};')
+    Hd.append(f'enum {{ WIG={arms.WIG}, MARKS={len(arms.SHEET)}, MARK_N=88, TINY_N=34, ARROW_N=48 }};')
+    return B+[('marks',col(arms.big_marks())),('swear',col(arms.small_marks())),('arrow',col(arms.arrow_mask()))],Hd
 def hand_job(_):
     g,al=spr1(lambda sc:hand9.rest(sc,20,-16)); g[318:]=0; al[318:]=0; B,Hd=spr('hand',g,al); Hd.append('enum { HAND_DX=20,HAND_DY=-16 };'); return B,Hd
 def point_job(_):
@@ -62,19 +73,19 @@ def crowd_job(_):
 # ---- the crate dig
 def shop_job(_):
     import shelf, wood
-    sc=Scr(); r=lambda *v:[q*S for q in v]; sc.im.paste(Image.fromarray(shelf.wall(True).astype('u1'))); v=Image.new('L',(W*S,H*S)); ImageDraw.Draw(v).polygon(r(56,212,98,56,276,56,318,212),fill=205); v=v.filter(ImageFilter.GaussianBlur(9)); sc.im.paste((10,4,18),(0,0),v); sc.d=ImageDraw.Draw(sc.im)
-    wood.post(sc.im,(98,54),(56,212),8,301); wood.post(sc.im,(276,54),(318,212),8,302); back=small(sc.done())
-    f=wood.stand(); G=Image.new('RGBA',f.size); gd=ImageDraw.Draw(G)
+    sc=Scr(); r=lambda *v:[q*S for q in v]; sc.im.paste(Image.fromarray(shelf.wall(True).astype('u1'))); v=Image.new('L',(W*S,H*S)); ImageDraw.Draw(v).polygon(r(50,212+DN,79,40,295,40,324,212+DN),fill=205); v=v.filter(ImageFilter.GaussianBlur(9)); sc.im.paste((10,4,18),(0,0),v); sc.d=ImageDraw.Draw(sc.im)
+    wood.post(sc.im,(79,54+DN//2),(56,212+DN),8,301); wood.post(sc.im,(295,54+DN//2),(318,212+DN),8,302); back=small(sc.done())
+    f=wood.stand(); f_=Image.new('RGBA',f.size); f_.paste(f,(0,DN*S)); f=f_; G=Image.new('RGBA',f.size); gd=ImageDraw.Draw(G)
     for i in range(2):                               # records already flipped, lying against the stand
-        y=202.5+i*3.6; w=150+i*6; c=((150,30,44),(196,170,120))[i]; q=r(187-w/2,y,187+w/2,y,187+w/2+3,y+9,187-w/2-3,y+9); gd.polygon(q,fill=tuple(int(v*(.45+.12*i)) for v in c)+(255,)); gd.line(q[:4],fill=c+(255,),width=int(1.4*S))
-    G.alpha_composite(f.crop((0,209*S,W*S,H*S)),(0,209*S)); lo=Image.new('RGBA',f.size); lo.paste(f.crop((0,0,W*S,209*S)),(0,0)); lo.alpha_composite(G)
+        y=202.5+DN+i*3.6; w=COVER+10+i*6; c=((150,30,44),(196,170,120))[i]; q=r(187-w/2,y,187+w/2,y,187+w/2+3,y+9,187-w/2-3,y+9); gd.polygon(q,fill=tuple(int(v*(.45+.12*i)) for v in c)+(255,)); gd.line(q[:4],fill=c+(255,),width=int(1.4*S))
+    G.alpha_composite(f.crop((0,(209+DN)*S,W*S,H*S)),(0,(209+DN)*S)); lo=Image.new('RGBA',f.size); lo.paste(f.crop((0,0,W*S,(209+DN)*S)),(0,0)); lo.alpha_composite(G)
     a=np.asarray(lo).astype('f4'); a[...,:3]*=a[...,3:]/255; a=a.reshape(H,S,W,S,4).mean((1,3)); a[a[...,3]<2]=0; B,Hd=spr('stand',a[...,:3],a[...,3])
-    y,x=np.mgrid[0:H,0:W]+.5; g=np.exp(-(np.maximum(np.maximum(np.abs(x-187)-68,0),np.maximum(np.abs(y-137)-68,0))/17)**2)*.62*255
+    y,x=np.mgrid[0:H,0:W]+.5; g=np.exp(-(np.maximum(np.maximum(np.abs(x-187)-COVER/2+2,0),np.maximum(np.abs(y-206.5-DN+COVER/2)-COVER/2+2,0))/17)**2)*.62*255
     d=np.hypot(*(np.mgrid[-28:29,-28:29])); hl=.75*np.exp(-(d/2.6)**2)+.38*np.exp(-(d/7.5)**2)+.13*np.exp(-(d/18)**2)-.012; led=np.dstack([np.clip((1.5-d)*.8+.5,0,1)*255,np.clip(hl,0,1.25)*200])
-    Hd.append('static const short led_at[12][2] = {'+', '.join('{%d, %d}'%(round(a-.5),round(b-.5)) for a,b in wood.LED)+'};')
+    Hd.append('static const short led_at[12][2] = {'+', '.join('{%d, %d}'%(round(a-.5),round(b-.5)+DN) for a,b in wood.LED)+'};')
     return B+[('shop',u32(panel(back))),('aura',col(panel(g.astype('u1')[...,None])[...,0])),('led',col(led.astype('u1')))],Hd
 def cover_job(f):
-    im=Image.open(f).convert('RGB'); hv=haunt.haunt(im.resize((560,560),Image.LANCZOS)); return [('_cov',col(np.array([u32(panel(np.asarray(v.resize((140,140),Image.LANCZOS)))) for v in(im,hv)])))],[]
+    im=Image.open(f).convert('RGB'); hv=haunt.haunt(im.resize((560,560),Image.LANCZOS)); return [('_cov',col(np.array([u32(panel(np.asarray(v.resize((COVER,COVER),Image.LANCZOS)))) for v in(im,hv)])))],[]
 # ---- sounds
 def sound_job(_):
     SR=44100; rng=np.random.default_rng(21); fx=[]; Hd=[]
@@ -85,6 +96,26 @@ def sound_job(_):
     for k,f in enumerate((220,277.2,329.6,440)): q=np.maximum(t-k*.09,0); s=s+np.sign(np.sin(2*np.pi*f*q))*np.exp(-q*3.2)*(t>k*.09)
     add('GRAB',band(s,120,3200),.45)
     t=np.arange(int(.55*SR))/SR; ph=2*np.pi*np.cumsum(52+7*np.sin(2*np.pi*3.1*t))/SR; add('MURMUR',sum(np.sin(ph*k+k)/k**.7 for k in range(1,12))*(.6+.4*np.sin(2*np.pi*23*t))*np.sin(np.pi*np.clip(t/.55,0,1))**.7,.3)
+    # claws clicking together, and one being swatted away
+    t=np.arange(int(.62*SR))/SR; o=np.zeros(len(t))
+    for k in range(13): a=int((.02+k*.043+rng.uniform(-.006,.006))*SR); u=np.arange(len(t)-a)/SR; f=rng.uniform(1900,3400); o[a:]+=(np.sin(2*np.pi*f*u)+.6*np.sin(2*np.pi*f*1.53*u)+.5*rng.standard_normal(len(u)))*np.exp(-u*95)*rng.uniform(.6,1)*(.5+.5*k/12)
+    add('CLAW',band(o,900,6000),.5)
+    t=np.arange(int(.6*SR))/SR; o=np.sin(2*np.pi*(70*t+9*(1-np.exp(-t*30))))*np.exp(-t*11)*1.2+band(rng.standard_normal(len(t)),500,4200)*np.exp(-t*34)*1.3
+    for f,g_ in((523,.5),(1187,.35),(1741,.25),(2630,.16)): o+=g_*np.sin(2*np.pi*f*t)*np.exp(-t*(9+f/260))
+    add('BLOCK',np.tanh(o),.75)
+    import subprocess
+    have=os.path.exists('success.wav')                # the person's own; without it the old jingle plays
+    if have: v=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i','success.wav','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout,'f4').astype(float); on=np.where(np.abs(v)>.004)[0]; v=v[max(0,on[0]-800):on[-1]+800]; add('SUCCESS',v.copy(),.66)
+    Hd.append(f'#define HAS_SUCCESS {int(have)}')
+    # drums for the solo, four beats a loop: steady, and for going nuts
+    BT=79380//4; dr=np.zeros((2,79380*2)); tt=np.arange(12000)/SR; z=rng.standard_normal(12000); kick=np.sin(2*np.pi*(48*tt+7*(1-np.exp(-tt*28))))*np.exp(-tt*13); hat=np.diff(z,prepend=0)*np.exp(-tt*45); clap=(z-np.convolve(z,np.ones(40)/40,'same'))*np.exp(-tt*16)
+    def put(k,y,b,g_): a=int(b*BT); dr[k,a:a+len(y)]+=y*g_
+    for k in(0,1):
+        for b in range(4):
+            put(k,kick,b,.75); put(k,hat,b+.5,.13)
+            if b&1: put(k,clap,b,.16)
+            if k: put(k,kick,b+.5,.45); put(k,hat,b+.25,.1); put(k,hat,b+.75,.1)
+    dr=dr[:,:79380]+dr[:,79380:]; dr=np.tanh(dr*.8)
     # a crowd: many short voices over a wash, wrapped so it loops
     def voices(N,count,rise,wrap):
         o=np.zeros(N); 
@@ -99,13 +130,13 @@ def sound_job(_):
     N=int(2.4*SR); r=voices(N,150,1.6,False); w=rng.standard_normal(N); w=band(w,700,2600); t=np.arange(N)/SR; e=np.minimum(t/.12,1)*np.exp(-np.maximum(t-.9,0)*1.7); r=(r/r.std()+w/w.std())*e
     for a,f in((.25,2300),(.7,2700)): q=np.clip(t-a,0,None); r+=1.1*np.sin(2*np.pi*(f*q+500*q*q))*(q>0)*np.exp(-q*7)*np.minimum(q/.02,1)
     add('ROAR',np.tanh(r/r.std()*.6),.7)
-    return [('fx3',(np.concatenate(fx)*32000).astype('<i2')),('cheer',(c/np.abs(c).max()*26000).astype('<i2'))],Hd+[f'enum {{ CHEER_N={len(c)} }};']
+    return [('drums',(dr*22000).astype('<i2')),('fx3',(np.concatenate(fx)*32000).astype('<i2')),('cheer',(c/np.abs(c).max()*26000).astype('<i2'))],Hd+[f'enum {{ CHEER_N={len(c)} }};']
 def go(a): return a[0](a[1])
 if __name__=='__main__':
-    cv=sorted(glob.glob('covers/*.jpg')); J=[(demon_job,(i,k)) for i in range(4) for k in range(3)]+[(f,0) for f in(point_job,hand_job,claw_job,shop_job,meter_job,title_job,font_job,deck_job,crowd_job,sound_job)]+[(cover_job,f) for f in cv]
+    cv=sorted(glob.glob('covers/*.jpg')); J=[(demon_job,(i,k)) for i in range(4) for k in range(3)]+[(arm_job,(i,k)) for i in range(4) for k in(0,1)]+[(bubble_job,0)]+[(f,0) for f in(point_job,hand_job,claw_job,shop_job,meter_job,title_job,font_job,deck_job,crowd_job,sound_job)]+[(cover_job,f) for f in cv]
     if len(sys.argv)>1: J=[j for j in J if j[0].__name__.split('_')[0] in sys.argv[1:]]
     with P(4) as p: R=list(p.map(go,J))
-    blobs=[]; hdr=[f'enum {{ COVERS={len(cv)}, COVER=140 }};']; co=[]
+    blobs=[]; hdr=[f'enum {{ COVERS={len(cv)}, COVER={COVER}, COVER_Y2={int(413+2*DN)} }};']; co=[]
     for B,Hd in R:
         hdr+=Hd
         for n,a in B:
