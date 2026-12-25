@@ -3,6 +3,7 @@
 #include "gen/assets5.h"
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include <time.h>
 static u32 b[SW * SH]; static const char *dir;
 static double now(void) { struct timespec p; clock_gettime(CLOCK_MONOTONIC, &p); return p.tv_sec * 1e3 + p.tv_nsec / 1e6; }
@@ -44,7 +45,8 @@ int main(int c, char **v)
         k.out = .62f; k.from = .47f; k.jump_t = .5f; k.slow_t = 3; k.mood = 2; k.dark = .47f; snprintf(n, sizeof n, "bar%db", i); shot(&k, n);
         k.jump_t = 0; k.slow_t = 0; k.out = .93f; k.mood = 0; k.dark = .8f; k.claw = CLAW_UP; snprintf(n, sizeof n, "bar%dc", i); shot(&k, n); k.claw = 0;
     }
-    k.out = 0; k.mood = 1; k.dark = 0; shot(&k, "bar0"); k.out = .3f; k.mood = 0; k.claw = CLAW_UP; shot(&k, "low");
+    for (int i = 0; i < 8; i++) { static const float O[8] = {.15f, .28f, .4f, .52f, .64f, .76f, .88f, .96f}; k.out = O[i]; k.dark = .88f * powf(O[i], 1.3f); k.who = k.city = i % 4; k.clock = 3.1f + 1.7f * (float)i; snprintf(n, sizeof n, "omen%d", i); shot(&k, n); }
+    k.clock = 3.28f; k.out = 0; k.mood = 1; k.dark = 0; shot(&k, "bar0"); k.out = .3f; k.mood = 0; k.claw = CLAW_UP; shot(&k, "low");
     k.claw = 0; k.state = ST_BANISH; k.out = 1; k.dark = 1; k.mood = 2; for (int i = 0; i < 4; i++) { k.who = i; k.city = i; k.end_t = .3f + .5f * (float)i; snprintf(n, sizeof n, "banish%d", i); shot(&k, n); }
     k.state = ST_FINISH; k.sym = 4; k.cast = k.end_t = .5f; shot(&k, "finish0"); k.end_t = 1.6f; k.cast = 1.6f; k.dark = .2f; k.mist = .25f; shot(&k, "finish1");
     k = g; k.state = ST_SOLO; k.city = 0; k.lvl = 3; k.total = 19; k.left = 4; k.over = -1; k.ph = SO_INTRO; k.run_t = 1; shot(&k, "solo0");

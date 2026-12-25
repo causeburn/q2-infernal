@@ -779,26 +779,41 @@ static inline u32 mix4(u32 a, u32 b, unsigned f) /* all four channels, f 0..256 
     return rb | (ag & 0xff00ff00);
 }
 static inline u32 scale4(u32 c, unsigned a) { return ((c & 0xff00ff) * a >> 8 & 0xff00ff) | ((c >> 8 & 0xff00ff) * a & 0xff00ff00); }
+/* one symbol behind the deck, n of the sheet, k its size, v how bright */
+static void mark(u32 *b, int n, int cx, int cy, float k, float v, u32 c)
+{
+    const int *edge = (const void *)a_sedge; int half = (int)(MARK_N / 2 * k), step = (int)(65536 / k);
+    const unsigned char *m = a_marks + n * MARK_N * MARK_N; unsigned a = (unsigned)(v * 256);
+    for (int x = -half; x < half; x++) {
+        int px = cx + x, su = (x + half) * step >> 16;
+        if (px < 0 || px >= SW || su >= MARK_N) continue;
+        const unsigned char *col = m + su * MARK_N;
+        for (int y = -half; y < half; y++) {
+            int p = SH - 1 - cy + y, sv = (y + half) * step >> 16;
+            if (p <= SH - 1 - edge[px] || p < 0 || p >= SH || sv >= MARK_N || !col[sv]) continue;
+            u32 *q = b + px * SH + p; *q = adds(*q, mul(c, col[sv] * a >> 8));
+        }
+    }
+}
 static void marks(const Game *g, u32 *b, float t, float al) /* yellow and pink, up and away behind the demon */
 {
     static const short X[13] = {46, 330, 120, 262, 190, 66, 310, 150, 235, 28, 345, 100, 280};
-    const int *edge = (const void *)a_sedge;
     for (int i = (int)((t - .8f) / .24f) < 0 ? 0 : (int)((t - .8f) / .24f); i < 400 && (float)i * .24f - 2.2f < t; i++) {
         unsigned h = hash((unsigned)i * 7 + (unsigned)g->lvl * 131 + 9); float u = (t - (float)i * .24f + 2.2f) / (2.2f + .8f * unit(h));
         if (u <= 0 || u >= 1) continue;
-        float k = .72f + .48f * unit(h + 1), v = powf(sinf(3.1416f * u), .8f) * al; int half = (int)(MARK_N / 2 * k), step = (int)(65536 / k);
-        int cx = X[i % 13] + (int)(18 * unit(h + 2) - 9 + 7 * sinf(u * 5 + (float)i)), cy = (int)((i % 3 ? 52 + 134 * unit(h + 3) : 150 + 50 * unit(h + 3)) - 52 * u);
-        const unsigned char *m = a_marks + (h >> 5) % MARKS * MARK_N * MARK_N; u32 c = i & 1 ? 0xffd628 : 0xff3ca0; unsigned a = (unsigned)(v * 256);
-        for (int x = -half; x < half; x++) {
-            int px = cx + x, su = (x + half) * step >> 16;
-            if (px < 0 || px >= SW || su >= MARK_N) continue;
-            const unsigned char *col = m + su * MARK_N;
-            for (int y = -half; y < half; y++) {
-                int p = SH - 1 - cy + y, sv = (y + half) * step >> 16;
-                if (p <= SH - 1 - edge[px] || p < 0 || p >= SH || sv >= MARK_N || !col[sv]) continue;
-                u32 *q = b + px * SH + p; *q = adds(*q, mul(c, col[sv] * a >> 8));
-            }
-        }
+        mark(b, (int)((h >> 5) % MARKS), X[i % 13] + (int)(18 * unit(h + 2) - 9 + 7 * sinf(u * 5 + (float)i)), (int)((i % 3 ? 52 + 134 * unit(h + 3) : 150 + 50 * unit(h + 3)) - 52 * u),
+             .72f + .48f * unit(h + 1), powf(sinf(3.1416f * u), .8f) * al, i & 1 ? 0xffd628 : 0xff3ca0);
+    }
+}
+/* The same, during the fight: one when it starts to get dark, another at each step darker, and brighter as they go. */
+static void omens(const Game *g, u32 *b, float al)
+{
+    static const short X[6] = {292, 82, 330, 128, 250, 50}; static const float FROM[6] = {.13f, .26f, .38f, .5f, .6f, .69f};
+    for (int i = 0; i < 6; i++) {
+        float on = clampf((g->dark - FROM[i]) / .07f, 0, 1) * (.55f + .45f * g->dark) * al, t = g->clock / (5.2f + .5f * (float)i) + (float)i * .37f, u = t - floorf(t);
+        if (on <= .01f) continue;
+        unsigned h = hash((unsigned)(int)t * 41 + (unsigned)i * 7 + (unsigned)g->lvl * 131);
+        mark(b, ((int)t * 5 + i * 7 + g->lvl * 3) % MARKS, X[i] + (int)(24 * unit(h + 2) - 12 + 8 * sinf(u * 6 + (float)i)), (int)((i == 5 ? 62 : 98) + (i == 5 ? 30 : 60) * unit(h + 3) - 56 * u), .7f + .35f * unit(h + 1), powf(sinf(3.1416f * u), .6f) * on, i & 1 ? 0xff3ca0 : 0xffd628);
     }
 }
 /* The city goes dark; the deck and everything on it stays lit. */
@@ -1234,6 +1249,8 @@ void game_draw(const Game *g, u32 *b, int pos)
         memcpy(b, CITIES[g->city].bg, SW * SH * 4);
         if (g->state != ST_CITY) {
             scenery(g, b); darken(g, b);
+            if (g->state == ST_PLAY || g->state == ST_HURT || g->state == ST_CRACK) omens(g, b, 1);
+            if (g->state == ST_BANISH && g->end_t < .5f) omens(g, b, 1 - g->end_t * 2);
             if (g->state == ST_BANISH) marks(g, b, g->end_t, clampf(g->end_t * 2, 0, 1));
             if (g->state == ST_FINISH && g->end_t < DRAW_T + .3f) marks(g, b, g->end_t + 4, clampf((DRAW_T + .3f - g->end_t) / .3f, 0, 1));
         }

@@ -44,7 +44,7 @@ Screenshots come from the game's own drawing code, run on a PC.
 <td align="right" width="200"><img src="docs/screenshots/stop.png" width="180" alt="A red record and the words Stop turning"></td>
 </tr>
 <tr>
-<td><b>6. Hang on in the pink zone.</b> The city gets darker as the demon comes out, and in the last stretch the bar turns pink and the claws come fastest.</td>
+<td><b>6. Hang on in the pink zone.</b> The city gets darker as the demon comes out, with more and more occult symbols floating around it, and in the last stretch the bar turns pink and the claws come fastest.</td>
 <td align="right" width="200"><img src="docs/screenshots/zone.png" width="180" alt="A pink bar with the demon nearly out"></td>
 </tr>
 <tr>
